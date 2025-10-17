@@ -1,6 +1,8 @@
-import time
+import spotify_manager
 import re as re
 from functools import lru_cache 
+import logging
+import os
 
 MENU_PAGE_SIZE = 6
 
@@ -13,82 +15,26 @@ SEARCH_RENDER = 2
 LINE_NORMAL = 0
 LINE_HIGHLIGHT = 1
 LINE_TITLE = 2
+redirect_uri = os.getenv("SPOTIPY_REDIRECT_URI")
 
-# --- MOCK SPOTIFY MANAGER ---
-# Define the mock class directly in this file
-class MockSpotifyManager:
-    def __init__(self):
-        # Provide static data for the UI
-        self.tracks = self._generate_mock_tracks()
-        self.albums = self._generate_mock_albums()
-        self.playlists = self._generate_mock_playlists()
+# Configure logging at the beginning of the script
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s'
+)
 
-    def _generate_mock_tracks(self):
-        return [
-            {"name": "Mock Track 1", "album": {"name": "Mock Album 1"}},
-            {"name": "Mock Track 2", "album": {"name": "Mock Album 2"}},
-        ]
+# Use a logger to explicitly show what is happening
+logging.info("Attempting to refresh devices. This will start the Spotipy authentication flow.")
 
-    def _generate_mock_albums(self):
-        return [
-            {"name": "Mock Album 1", "artists": [{"name": "Mock Artist 1"}]},
-            {"name": "Mock Album 2", "artists": [{"name": "Mock Artist 2"}]},
-        ]
-
-    def _generate_mock_playlists(self):
-        return [
-            {"name": "Mock Playlist 1"},
-            {"name": "Mock Playlist 2"},
-        ]
-    
-    def refresh_devices(self):
-        # Do nothing, as devices are not needed for a static GUI
-        pass
-
-    def refresh_data(self):
-        # Do nothing, as data is already static
-        pass
-
-    def get_data(self, data_type):
-        if data_type == 'tracks':
-            return self.tracks
-        if data_type == 'albums':
-            return self.albums
-        if data_type == 'playlists':
-            return self.playlists
-        return []
-
-    def get_playback_info(self):
-        # Always return the same mock playback info
-        return {
-            "is_playing": True,
-            "track_name": "Currently Playing Mock Track",
-            "artist_name": "Mock Artist",
-            "album_name": "Mock Album",
-            "progress_ms": 10000,
-            "duration_ms": 300000
-        }
-    
-    # Mock other methods that the UI might call
-    def play_previous(self):
-        pass
-        
-    def play_next(self):
-        pass
-        
-    def toggle_play(self):
-        pass
-        
-    def run_async(self, func):
-        func()
-        
-    def search(self, query):
-        return [f"Mock Search Result for: {query}"]
-
-# --- REPLACE THE REAL MANAGER WITH THE MOCK ---
-spotify_manager = MockSpotifyManager()
-
-# ... (the rest of your view_model.py code)
+try:
+    # This is the call that initiates the local server
+    #spotify_manager.refresh_devices()
+    spotify_manager.refresh_data()
+    logging.info("Device refresh completed successfully.")
+except Exception as e:
+    logging.error("An error occurred during device refresh.", exc_info=True)
+    logging.info("Spotipy might be trying to start a local server for authentication.")
+    logging.info("The redirect URI {redirect_uri} be configured in spotify_manager.py or as an environment variable.")
 
 class LineItem():
     def __init__(self, title = "", line_type = LINE_NORMAL, show_arrow = False):
@@ -110,8 +56,8 @@ class MenuRendering(Rendering):
         self.header = header
         self.page_start = page_start
         self.total_count = total_count
-        self.now_playing = spotify_manager.get_playback_info()
-        self.has_internet = True # Or mock based on your test needs
+        self.now_playing = spotify_manager.DATASTORE.now_playing
+        self.has_internet = spotify_manager.has_internet
 
 class NowPlayingRendering(Rendering):
     def __init__(self):
@@ -133,7 +79,7 @@ class NowPlayingRendering(Rendering):
             return
         if self.after_id:
             self.app.after_cancel(self.after_id)
-        self.callback(spotify_manager.get_playback_info())
+        self.callback(spotify_manager.DATASTORE.now_playing)
         self.after_id = self.app.after(500, lambda: self.refresh())
 
     def unsubscribe(self):
@@ -600,151 +546,3 @@ class RootPage(MenuPage):
 
     def page_at(self, index):
         return self.get_pages()[index]
-# ... (rest of the file)
-
-# --- MOCK SPOTIFY MANAGER ---
-class MockSpotifyManager:
-    def __init__(self):
-        # Create a nested mock DATASTORE object
-        self.DATASTORE = self.MockDatastore()
-        self.tracks = self.DATASTORE.getAllSavedTracks()
-        self.albums = self.DATASTORE.getAllSavedAlbums()
-        self.playlists = self.DATASTORE.getAllSavedPlaylists()
-
-# ... (imports and other code)
-
-# --- MOCK DATA STRUCTURES ---
-# Define these classes at the module level
-class MockAlbum:
-    def __init__(self, name, uri):
-        self.name = name
-        self.uri = uri
-        self.artists = [MockArtist("Mock Artist", "mock_artist_uri")]
-        self.track_count = 5
-
-class MockArtist:
-    def __init__(self, name, uri):
-        self.name = name
-        self.uri = uri
-
-class MockPlaylist:
-    def __init__(self, name, uri):
-        self.name = name
-        self.uri = uri
-        self.track_count = 5
-        self.idx = 0
-
-class MockShow:
-    def __init__(self, name, uri):
-        self.name = name
-        self.uri = uri
-        self.episode_count = 5
-
-class MockTrack:
-    def __init__(self, title, uri):
-        self.title = title
-        self.uri = uri
-        self.album = MockAlbum("Mock Album", "mock_album_uri")
-
-class MockEpisode:
-    def __init__(self, name, uri):
-        self.name = name
-        self.uri = uri
-
-# --- MOCK SPOTIFY MANAGER ---
-class MockSpotifyManager:
-    # Add the missing attributes
-    class UserPlaylist: pass
-    class UserAlbum: pass
-    
-    def __init__(self):
-        # Create a nested mock DATASTORE object
-        self.DATASTORE = self.MockDatastore()
-        self.tracks = self.DATASTORE.getAllSavedTracks()
-        self.albums = self.DATASTORE.getAllSavedAlbums()
-        self.playlists = self.DATASTORE.getAllSavedPlaylists()
-        self.has_internet = True
-        self.now_playing = self.get_playback_info()
-
-
-    class MockDatastore:
-        def __init__(self):
-            self.now_playing = {
-                "track_name": "Mock Current Track",
-                "artist_name": "Mock Artist",
-                "album_name": "Mock Album",
-                "is_playing": False,
-                "progress_ms": 0,
-                "duration_ms": 1000,
-            }
-        def getAllSavedAlbums(self):
-            return [
-                MockAlbum("Mock Album 1", "mock_album_uri_1"),
-                MockAlbum("Mock Album 2", "mock_album_uri_2"),
-            ]
-        
-        def getAllSavedPlaylists(self):
-            return [
-                MockPlaylist("Mock Playlist 1", "mock_playlist_uri_1"),
-                MockPlaylist("Mock Playlist 2", "mock_playlist_uri_2"),
-            ]
-
-        def getAllSavedShows(self):
-            return [
-                MockShow("Mock Show 1", "mock_show_uri_1"),
-                MockShow("Mock Show 2", "mock_show_uri_2"),
-            ]
-            
-        def getAllNewReleases(self):
-            return self.getAllSavedAlbums()
-
-        def getArtistCount(self):
-            return 2
-            
-        def getArtist(self, index):
-            return MockArtist(f"Mock Artist {index}", f"mock_artist_uri_{index}")
-
-        def getPlaylistTracks(self, uri):
-            return [MockTrack(f"Mock Track {i}", f"mock_track_uri_{i}") for i in range(5)]
-
-        def getShowEpisodes(self, uri):
-            return [MockEpisode(f"Mock Episode {i}", f"mock_episode_uri_{i}") for i in range(5)]
-
-        def getAllSavedTracks(self):
-            return [MockTrack(f"Mock Saved Track {i}", f"mock_saved_track_uri_{i}") for i in range(5)]
-
-    def refresh_devices(self): pass
-    def refresh_data(self): pass
-    def get_playback_info(self):
-        return {
-            "is_playing": True,
-            "track_name": "Currently Playing Mock Track",
-            "artist_name": "Mock Artist",
-            "album_name": "Mock Album",
-            "progress_ms": 10000,
-            "duration_ms": 300000
-        }
-    
-    def play_previous(self): pass
-    def play_next(self): pass
-    def toggle_play(self): pass
-    def play_from_playlist(self, uri, track, context): pass
-    def play_track(self, uri): pass
-    def play_artist(self, uri): pass
-    def play_from_show(self, uri, episode, context): pass
-
-    def run_async(self, func): func()
-        
-    def search(self, query):
-        class MockSearchResults:
-            def __init__(self):
-                self.tracks = [MockTrack("Search Track", "search_track_uri")]
-                self.albums = [MockAlbum("Search Album", "search_album_uri")]
-                self.artists = [MockArtist("Search Artist", "search_artist_uri")]
-                self.album_track_map = { "search_album_uri": [MockTrack("Search Track", "search_track_uri")] }
-        
-        return MockSearchResults()
-
-spotify_manager = MockSpotifyManager()
-
-# ... (the rest of your original view_model.py code)

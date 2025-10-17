@@ -13,8 +13,12 @@ from view_model import *
 from PIL import ImageTk, Image, ImageEnhance, ImageOps
 from sys import platform
 import os
-   
-  
+import subprocess
+from pathlib import Path   
+import os
+import logging
+import time
+
 LARGEFONT =("ChicagoFLF", 90) 
 MED_FONT =("ChicagoFLF", 70) 
 SCALE = 1
@@ -27,13 +31,13 @@ UDP_PORT = 9090
 
 DIVIDER_HEIGHT = 3
 
-UP_KEY_CODE = 8255233 if platform == "darwin" else 111
-DOWN_KEY_CODE = 8320768 if platform == "darwin" else 116
-LEFT_KEY_CODE = 8124162 if platform == "darwin" else 113
-RIGHT_KEY_CODE = 8189699 if platform == "darwin" else 114
-PREV_KEY_CODE = 2818092 if platform == "darwin" else 0
-NEXT_KEY_CODE = 3080238 if platform == "darwin" else 0
-PLAY_KEY_CODE = 3211296 if platform == "darwin" else 0
+UP_KEY_CODE = 2113992448 if platform == "darwin" else 111 #up arrow
+DOWN_KEY_CODE = 2097215233 if platform == "darwin" else 116 #down arrow
+LEFT_KEY_CODE = 2063660802 if platform == "darwin" else 113 #left arrow
+RIGHT_KEY_CODE = 2080438019 if platform == "darwin" else 114 #right arrow
+PREV_KEY_CODE = 855638143 if platform == "darwin" else 0 #backpace
+NEXT_KEY_CODE = 754974830 if platform == "darwin" else 0 #n
+PLAY_KEY_CODE = 587202672 if platform == "darwin" else 0 #p
 
 SCREEN_TIMEOUT_SECONDS = 60
 
@@ -41,17 +45,87 @@ wheel_position = -1
 last_button = -1
 
 last_interaction = time.time()
-screen_on = True
 
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s'
+)
+
+screen_on = True
 def screen_sleep():
+    """
+    Puts the screen to sleep using the appropriate command for X11 or Wayland.
+    """
     global screen_on
-    screen_on = False
-    os.system('xset -display :0 dpms force off')
+    if screen_on:
+        print("Attempting to use xset to turn off the screen (X11 fallback).")
+        try:
+            # Try the xset command first. If it fails, it will raise an exception.
+            subprocess.run(['xset', '-display', ':0', 'dpms', 'force', 'off'], check=True, stderr=subprocess.PIPE)
+            print("Successfully used xset to turn off the screen.")
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            print("xset failed or not found. Attempting to use dbus (Wayland method).")
+            try:
+                # Fallback to dbus for Wayland sessions, or if xset isn't working.
+                subprocess.run(['dbus-send', '--session', '--dest=org.gnome.ScreenSaver',
+                                '--type=method_call', '/org/gnome/ScreenSaver',
+                                'org.gnome.ScreenSaver.SetActive', 'boolean:true'], check=True)
+                print("Successfully used dbus to blank the screen.")
+            except (subprocess.CalledProcessError, FileNotFoundError) as e:
+                print(f"Error blanking screen via dbus: {e}")
+                print("Could not find a command to turn off the screen.")
+        
+        screen_on = False
 
 def screen_wake():
+    """
+    Wakes the screen up. This command works for both X11 and Wayland.
+    """
     global screen_on
-    screen_on = True
-    os.system('xset -display :0 dpms force on')
+    if not screen_on:
+        print("Waking the screen.")
+        try:
+            # Wake the display by simulating a mouse move. Works for both.
+            # Using 'check=False' for the xset command prevents errors on Wayland.
+            subprocess.run(['xset', '-display', ':0', 'dpms', 'force', 'on'], check=False)
+            
+            # xdotool simulates user input, which reliably wakes a Wayland display.
+            subprocess.run(['xdotool', 'mousemove_relative', '1', '1'], check=True)
+            time.sleep(0.1)
+            subprocess.run(['xdotool', 'mousemove_relative', '-1', '-1'], check=True)
+            
+        except (subprocess.CalledProcessError, FileNotFoundError) as e:
+            print(f"Error waking screen: {e}")
+            print("xdotool not found. Mouse movement may not wake Wayland displays.")
+        
+        screen_on = True
+
+def screen_wake():
+    """
+    Wakes the screen up. This command works for both X11 and Wayland.
+    """
+    global screen_on
+    if not screen_on:
+        # For X11, this wakes the screen.
+        # For Wayland, this resets the screensaver/idle state.
+        print("Waking the screen.")
+        try:
+            # The 'xset' command is harmless on Wayland (it will fail), but a mouse move is effective.
+            # A cleaner Wayland-only solution might involve dbus, but this is a simple, broad method.
+            subprocess.run(['xset', '-display', ':0', 'dpms', 'force', 'on'], check=False)
+            
+            # Use 'xdotool' to simulate a mouse move, which works on Wayland.
+            # This is more reliable for waking a Wayland display.
+            subprocess.run(['xdotool', 'mousemove', '1', '1'], check=True)
+            time.sleep(0.1)
+            subprocess.run(['xdotool', 'mousemove', '2', '2'], check=True)
+            
+        except subprocess.CalledProcessError as e:
+            print(f"Error waking screen: {e}")
+        except FileNotFoundError:
+            print("xdotool not found. Mouse movement may not wake Wayland displays.")
+        
+        screen_on = True
 
 def flattenAlpha(img):
     global SCALE

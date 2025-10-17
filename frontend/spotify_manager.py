@@ -4,6 +4,10 @@ from spotipy.oauth2 import SpotifyOAuth
 import threading
 import time
 import json
+import os
+import logging
+
+redirect_uri = os.getenv("SPOTIPY_REDIRECT_URI")
 
 class UserDevice():
     __slots__ = ['id', 'name', 'is_active']
@@ -171,6 +175,9 @@ def get_album_tracks(id):
     return tracks
 
 def refresh_devices():
+
+    logging.info("Inside referesh devices: {redirect_uri}")
+
     results = sp.devices()
     DATASTORE.clearDevices()
     for _, item in enumerate(results['devices']):
