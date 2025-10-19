@@ -8,6 +8,7 @@ import os
 import logging
 
 redirect_uri = os.getenv("SPOTIPY_REDIRECT_URI")
+logger = logging.getLogger(__name__)
 
 class UserDevice():
     __slots__ = ['id', 'name', 'is_active']
@@ -115,28 +116,120 @@ def check_internet(request):
         result = request()
         has_internet = True
     except Exception as _:
-        print("no ints")
+        logger.info("no ints")
         result = None
         has_internet = False
     return result
 
+#def get_playlist(id):
+    # TODO optimize query
+#    results = sp.playlist(id)
+#    tracks = []
+#    for _, item in enumerate(results['tracks']['items']):
+#        track = item['track']
+#        tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+#    return (UserPlaylist(results['name'], 0, results['uri'], len(tracks)), tracks) # return playlist index as 0 because it won't have a idx parameter when fetching directly from Spotify (and we don't need it here anyway)
 def get_playlist(id):
     # TODO optimize query
-    results = sp.playlist(id)
+    try:
+        results = sp.playlist(id)
+    except spotipy.exceptions.SpotifyException as e:
+        # Log the specific error from the API call
+        logger.error(f"Failed to fetch playlist {id} due to SpotifyException: {e}")
+        # Return a default, non-crashing value
+        return None, []
+
+    # If the API call succeeded, proceed with the original logic
+    if results is None:
+        logger.warning(f"Spotify API returned None for playlist {id}.")
+        return None, []
+        
     tracks = []
     for _, item in enumerate(results['tracks']['items']):
         track = item['track']
         tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
-    return (UserPlaylist(results['name'], 0, results['uri'], len(tracks)), tracks) # return playlist index as 0 because it won't have a idx parameter when fetching directly from Spotify (and we don't need it here anyway)
+    
+    # Return the playlist and its tracks
+    return (UserPlaylist(results['name'], 0, results['uri'], len(tracks)), tracks)
 
-def get_show(id):
-    results = sp.show(id)
-    show = results['name']
-    publisher = results['publisher']
+
+
+#def get_show(id):
+#    results = sp.show(id)
+#    show = results['name']
+#    publisher = results['publisher']
+#    episodes = []
+#    for _, item in enumerate(results['episodes']['items']):
+#        episodes.append(UserEpisode(item['name'], publisher, show, item['uri']))
+#    return (UserShow(results['name'], publisher, len(episodes), results['uri']), episodes)
+# In spotify_manager.py, around line 163
+def parse_show(show_data):
+    if show_data is None:
+        logger.warning("parse_show received a None object. Returning defaults.")
+        return None, []
+
+    publisher = show_data.get('publisher')
+    show_id = show_data.get('id')
+    show_name = show_data.get('name')
+    show_uri = show_data.get('uri')
+
+    if show_id is None:
+        logger.warning(f"Malformed show data received: {show_data}. Missing 'id'.")
+        return None, []
+
     episodes = []
-    for _, item in enumerate(results['episodes']['items']):
-        episodes.append(UserEpisode(item['name'], publisher, show, item['uri']))
-    return (UserShow(results['name'], publisher, len(episodes), results['uri']), episodes)
+    # Check if the episodes are already included in the show_data
+    if 'episodes' in show_data and 'items' in show_data['episodes']:
+        for _, episode in enumerate(show_data['episodes']['items']):
+            episodes.append(UserEpisode(
+                episode.get('name'),
+                publisher,
+                show_name,  # Pass the name, not the whole potentially incomplete dict
+                episode.get('uri')
+            ))
+    else:
+        # If episodes are not present, make a separate API call
+        logger.info(f"Episodes not found in show data for {show_name}. Fetching separately.")
+        _, episodes = get_show_episodes_from_id(show_id) # Create a new function for fetching episodes
+    
+    # Return the parsed show and its episodes
+    user_show = UserShow(show_name, publisher, len(episodes), show_uri)
+    return user_show, episodes
+
+def get_show_episodes_from_id(show_id):
+    try:
+        results = sp.show_episodes(show_id)
+        if not results or not results.get('items'):
+            logger.warning(f"Spotify API returned no episodes for show ID: {show_id}")
+            return None, []
+
+        episodes = []
+        # In get_show_episodes_from_id, you don't have access to publisher or show name.
+        # You should only return the episode data.
+        for item in results.get('items', []):
+            if item and isinstance(item, dict) and 'name' in item:
+                episodes.append(UserEpisode(item.get('name'), 'unknown', 'unknown', item.get('uri')))
+            else:
+                logger.warning(f"Skipping malformed episode item for show {show_id}: {item}")
+        return results, episodes
+    except spotipy.exceptions.SpotifyException as e:
+        logger.error(f"Failed to get episodes for show {show_id} due to API error: {e}", exc_info=True)
+        return None, []
+
+def get_show(show_id):
+    # This function is not used in the updated parse_show logic, but keep it robust
+    try:
+        show_data = sp.show(show_id)
+        if not show_data:
+            return None, []
+        
+        _, episodes = get_show_episodes_from_id(show_id)
+        
+        user_show = UserShow(show_data.get('name'), show_data.get('publisher'), len(episodes), show_data.get('uri'))
+        return user_show, episodes
+    except spotipy.exceptions.SpotifyException as e:
+        logger.error(f"Failed to get show {show_id} due to API error: {e}", exc_info=True)
+        return None, []
 
 def get_album(id):
     # TODO optimize query
@@ -176,13 +269,13 @@ def get_album_tracks(id):
 
 def refresh_devices():
 
-    logging.info("Inside referesh devices: {redirect_uri}")
+    logger.info("Inside referesh devices: {redirect_uri}")
 
     results = sp.devices()
     DATASTORE.clearDevices()
     for _, item in enumerate(results['devices']):
         if "Spotifypod" in item['name']:
-            print(item['name'])
+            logger.info(item['name'])
             device = UserDevice(item['id'], item['name'], item['is_active'])
             DATASTORE.setUserDevice(device)
 
@@ -195,113 +288,262 @@ def parse_album(album):
         tracks.append(UserTrack(track['name'], artist, album['name'], track['uri']))
     return (UserAlbum(album['name'], artist, len(tracks), album['uri']), tracks)
 
+#def parse_show(show):
+#    publisher = show['publisher']
+#    episodes = []
+#    if 'episodes' not in show :
+#        return get_show(show['id'])
+#    for _, episode in enumerate(show['episodes']['items']):
+#        episodes.append(UserEpisode(episode['name'], publisher, show['name'], episode['uri']))
+#    return (UserShow(show['name'], publisher, len(episodes), show['uri']), episodes)
+# In spotify_manager.py, around line 227
+
 def parse_show(show):
-    publisher = show['publisher']
+    # First, handle the case where 'show' itself is None
+    if show is None:
+        logger.warning("parse_show received a None object for 'show'. Returning defaults.")
+        return None, []
+
+    # Safely get the publisher and show ID
+    publisher = show.get('publisher', 'Unknown Publisher')
+    show_id = show.get('id')
+
+    # If the show object is malformed, log and return defaults
+    if show_id is None:
+        logger.warning(f"Malformed show data received: {show}. Missing 'id'.")
+        return None, []
+
     episodes = []
-    if 'episodes' not in show :
-        return get_show(show['id'])
-    for _, episode in enumerate(show['episodes']['items']):
-        episodes.append(UserEpisode(episode['name'], publisher, show['name'], episode['uri']))
-    return (UserShow(show['name'], publisher, len(episodes), show['uri']), episodes)
-    
+    # Check if the 'episodes' key exists and is a valid dictionary
+    if 'episodes' in show and 'items' in show['episodes']:
+        for _, episode in enumerate(show['episodes']['items']):
+            episodes.append(UserEpisode(
+                episode.get('name'),
+                publisher,
+                show.get('name'),
+                episode.get('uri')
+            ))
+    else:
+        # If 'episodes' is not in the show data, make an API call to get them
+        logger.info(f"Episodes not found in show data for {show.get('name')}. Fetching separately.")
+        _, episodes = get_show(show_id)  # get_show must return (show, episodes)
+
+    # Return the parsed show and its episodes
+    return (UserShow(show.get('name'), publisher, len(episodes), show.get('uri')), episodes)
+ 
 def refresh_data():
     DATASTORE.clear()
-    results = sp.current_user_saved_tracks(limit=pageSize, offset=0)
-    while(results['next']):
-        offset = results['offset']
-        for idx, item in enumerate(results['items']):
-            track = item['track']
-            DATASTORE.setSavedTrack(idx + offset, UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
-        results = sp.next(results)
+    logger.info("Starting saved tracks refresh...")
+    # --- Fetch Saved Tracks ---
+    try:
+        results = sp.current_user_saved_tracks(limit=pageSize, offset=0)
+        while results and results.get('next'):
+            offset = results.get('offset', 0)
+            for idx, item in enumerate(results['items']):
+                track = item.get('track')
+                if track:
+                    DATASTORE.setSavedTrack(idx + offset, UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+            results = sp.next(results)
 
-    offset = results['offset']
-    for idx, item in enumerate(results['items']):
-        track = item['track']
-        DATASTORE.setSavedTrack(idx + offset, UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+        # Process the final page of results
+        if results:
+            offset = results.get('offset', 0)
+            for idx, item in enumerate(results['items']):
+                track = item.get('track')
+                if track:
+                    DATASTORE.setSavedTrack(idx + offset, UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+    except spotipy.exceptions.SpotifyException as e:
+        logger.error(f"Error fetching saved tracks: {e}", exc_info=True)
+    
+    logger.info("Spotify tracks fetched")
 
-    print("Spotify tracks fetched")
+    # --- Fetch Followed Artists ---
+    try:
+        offset = 0
+        results = sp.current_user_followed_artists(limit=pageSize)
+        while results and results.get('artists', {}).get('next'):
+            for idx, item in enumerate(results['artists']['items']):
+                DATASTORE.setArtist(idx + offset, UserArtist(item['name'], item['uri']))
+            results = sp.next(results['artists'])
+            offset = offset + pageSize
+        
+        if results and 'artists' in results:
+            for idx, item in enumerate(results['artists']['items']):
+                DATASTORE.setArtist(idx + offset, UserArtist(item['name'], item['uri']))
+    except spotipy.exceptions.SpotifyException as e:
+        logger.error(f"Error fetching followed artists: {e}", exc_info=True)
 
-    offset = 0
-    results = sp.current_user_followed_artists(limit=pageSize)
-    while(results['artists']['next']):
-        for idx, item in enumerate(results['artists']['items']):
-            DATASTORE.setArtist(idx + offset, UserArtist(item['name'], item['uri']))
-        results = sp.next(results['artists'])
-        offset = offset + pageSize
+    logger.info(f"Spotify artists fetched: {DATASTORE.getArtistCount()}")
 
-    for idx, item in enumerate(results['artists']['items']):
-        DATASTORE.setArtist(idx + offset, UserArtist(item['name'], item['uri']))
+    # --- Fetch Playlists ---
+    try:
+        results = sp.current_user_playlists(limit=pageSize)
+        totalindex = 0
+        while results and results.get('next'):
+            offset = results.get('offset', 0)
+            for idx, item in enumerate(results['items']):
+                tracks = get_playlist_tracks(item['id'])
+                DATASTORE.setPlaylist(UserPlaylist(item['name'], totalindex, item['uri'], len(tracks)), tracks, index=idx + offset)
+                totalindex += 1
+            results = sp.next(results)
 
-    print("Spotify artists fetched: " + str(DATASTORE.getArtistCount()))
+        if results:
+            offset = results.get('offset', 0)
+            for idx, item in enumerate(results['items']):
+                tracks = get_playlist_tracks(item['id'])
+                DATASTORE.setPlaylist(UserPlaylist(item['name'], totalindex, item['uri'], len(tracks)), tracks, index=idx + offset)
+                totalindex += 1
+    except spotipy.exceptions.SpotifyException as e:
+        logger.error(f"Error fetching user playlists: {e}", exc_info=True)
 
-    results = sp.current_user_playlists(limit=pageSize)
-    totalindex = 0 # variable to preserve playlist sort index when calling offset loop down below
-    while(results['next']):
-        offset = results['offset']
-        for idx, item in enumerate(results['items']):
-            tracks = get_playlist_tracks(item['id'])
-            DATASTORE.setPlaylist(UserPlaylist(item['name'], totalindex, item['uri'], len(tracks)), tracks, index=idx + offset)
-            totalindex = totalindex + 1
-        results = sp.next(results)
+    logger.info(f"Spotify playlists fetched: {DATASTORE.getPlaylistCount()}")
 
-    offset = results['offset']
-    for idx, item in enumerate(results['items']):
-        tracks = get_playlist_tracks(item['id'])
-        DATASTORE.setPlaylist(UserPlaylist(item['name'], totalindex, item['uri'], len(tracks)), tracks, index=idx + offset)
-        totalindex = totalindex + 1
+    # --- Fetch Saved Albums ---
+    try:
+        results = sp.current_user_saved_albums(limit=pageSize)
+        while results and results.get('next'):
+            offset = results.get('offset', 0)
+            for idx, item in enumerate(results['items']):
+                album, tracks = parse_album(item['album'])
+                DATASTORE.setAlbum(album, tracks, index=idx + offset)
+            results = sp.next(results)
 
-    print("Spotify playlists fetched: " + str(DATASTORE.getPlaylistCount()))
+        if results:
+            offset = results.get('offset', 0)
+            for idx, item in enumerate(results['items']):
+                album, tracks = parse_album(item['album'])
+                DATASTORE.setAlbum(album, tracks, index=idx + offset)
+    except spotipy.exceptions.SpotifyException as e:
+        logger.error(f"Error fetching saved albums: {e}", exc_info=True)
 
-    results = sp.current_user_saved_albums(limit=pageSize)
-    while(results['next']):
-        offset = results['offset']
-        for idx, item in enumerate(results['items']):
-            album, tracks = parse_album(item['album'])
-            DATASTORE.setAlbum(album, tracks, index=idx + offset)
-        results = sp.next(results)
+    logger.info("Refreshed user albums")
 
-    offset = results['offset']
-    for idx, item in enumerate(results['items']):
-        album, tracks = parse_album(item['album'])
-        DATASTORE.setAlbum(album, tracks, index=idx + offset)
+    # --- Fetch New Releases ---
+    try:
+        results = sp.new_releases(limit=pageSize)
+        if results and results.get('albums', {}).get('items'):
+            for idx, item in enumerate(results['albums']['items']):
+                album, tracks = parse_album(item)
+                DATASTORE.setNewRelease(album, tracks, index=idx)
+    except spotipy.exceptions.SpotifyException as e:
+        logger.error(f"Error fetching new releases: {e}", exc_info=True)
 
-    print("Refreshed user albums")
+    logger.info("Refreshed new releases")
 
-    results = sp.new_releases(limit=pageSize)
-    for idx, item in enumerate(results['albums']['items']):
-        album, tracks = parse_album(item)
-        DATASTORE.setNewRelease(album, tracks, index=idx)
+    # --- Fetch Saved Shows ---
+    try:
+        results = sp.current_user_saved_shows(limit=pageSize)
+        if results and results.get('items'):
+            # The original code's loop was a bit complex; this is a simplified version.
+            for idx, item in enumerate(results['items']):
+                show, episodes = parse_show(item.get('show'))
+                if show and episodes:
+                    DATASTORE.setShow(show, episodes, index=idx)
+    except spotipy.exceptions.SpotifyException as e:
+        logger.error(f"Error fetching saved shows: {e}", exc_info=True)
 
-    print("Refreshed new releases")
-
-    results = sp.current_user_saved_shows(limit=pageSize)
-    if(len(results['items']) > 0):
-        offset = results['offset']
-        for idx, item in enumerate(results['items']):
-            show, episodes = parse_show(item['show'])
-            DATASTORE.setShow(show, episodes, index=idx)
-
-    print("Spotify Shows fetched")
+    logger.info("Spotify Shows fetched")
 
     refresh_devices()
-    print("Refreshed devices")
+    logger.info("Refreshed devices")   
+#def refresh_data():
+#    DATASTORE.clear()
+#    results = sp.current_user_saved_tracks(limit=pageSize, offset=0)
+#    while(results['next']):
+#        offset = results['offset']
+#        for idx, item in enumerate(results['items']):
+#            track = item['track']
+#            DATASTORE.setSavedTrack(idx + offset, UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+#        results = sp.next(results)
+
+#    offset = results['offset']
+#    for idx, item in enumerate(results['items']):
+#        track = item['track']
+#        DATASTORE.setSavedTrack(idx + offset, UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+
+#    logger.info("Spotify tracks fetched")
+
+#    offset = 0
+#    results = sp.current_user_followed_artists(limit=pageSize)
+#    while(results['artists']['next']):
+#        for idx, item in enumerate(results['artists']['items']):
+#            DATASTORE.setArtist(idx + offset, UserArtist(item['name'], item['uri']))
+#        results = sp.next(results['artists'])
+#        offset = offset + pageSize
+
+#    for idx, item in enumerate(results['artists']['items']):
+#        DATASTORE.setArtist(idx + offset, UserArtist(item['name'], item['uri']))
+
+#    logger.info("Spotify artists fetched: " + str(DATASTORE.getArtistCount()))
+
+#    results = sp.current_user_playlists(limit=pageSize)
+#    totalindex = 0 # variable to preserve playlist sort index when calling offset loop down below
+#    while(results['next']):
+#        offset = results['offset']
+#        for idx, item in enumerate(results['items']):
+#            tracks = get_playlist_tracks(item['id'])
+#            DATASTORE.setPlaylist(UserPlaylist(item['name'], totalindex, item['uri'], len(tracks)), tracks, index=idx + offset)
+#            totalindex = totalindex + 1
+#        results = sp.next(results)
+
+#    offset = results['offset']
+#    for idx, item in enumerate(results['items']):
+#        tracks = get_playlist_tracks(item['id'])
+#        DATASTORE.setPlaylist(UserPlaylist(item['name'], totalindex, item['uri'], len(tracks)), tracks, index=idx + offset)
+#        totalindex = totalindex + 1
+
+#    logger.info("Spotify playlists fetched: " + str(DATASTORE.getPlaylistCount()))
+
+#    results = sp.current_user_saved_albums(limit=pageSize)
+#    while(results['next']):
+#        offset = results['offset']
+#        for idx, item in enumerate(results['items']):
+#            album, tracks = parse_album(item['album'])
+#            DATASTORE.setAlbum(album, tracks, index=idx + offset)
+#        results = sp.next(results)
+
+#    offset = results['offset']
+#    for idx, item in enumerate(results['items']):
+#        album, tracks = parse_album(item['album'])
+#        DATASTORE.setAlbum(album, tracks, index=idx + offset)
+
+#    logger.info("Refreshed user albums")
+
+#    results = sp.new_releases(limit=pageSize)
+#    for idx, item in enumerate(results['albums']['items']):
+#        album, tracks = parse_album(item)
+#        DATASTORE.setNewRelease(album, tracks, index=idx)
+
+#    logger.info("Refreshed new releases")
+
+#    results = sp.current_user_saved_shows(limit=pageSize)
+#    if(len(results['items']) > 0):
+#        offset = results['offset']
+#        for idx, item in enumerate(results['items']):
+#            show, episodes = parse_show(item['show'])
+#            DATASTORE.setShow(show, episodes, index=idx)
+
+#    logger.info("Spotify Shows fetched")
+
+#    refresh_devices()
+#    logger.info("Refreshed devices")
 
 def play_artist(artist_uri, device_id = None):
     if (not device_id):
         devices = DATASTORE.getAllSavedDevices()
         if (len(devices) == 0):
-            print("error! no devices")
+            logger.error("error! no devices")
             return
         device_id = devices[0].id
     response = sp.start_playback(device_id=device_id, context_uri=artist_uri)
     refresh_now_playing()
-    print(response)
+    logger.info(response)
 
 def play_track(track_uri, device_id = None):
     if (not device_id):
         devices = DATASTORE.getAllSavedDevices()
         if (len(devices) == 0):
-            print("error! no devices")
+            logger.error("error! no devices")
             return
         device_id = devices[0].id
     sp.start_playback(device_id=device_id, uris=[track_uri])
@@ -310,28 +552,28 @@ def play_episode(episode_uri, device_id = None):
     if(not device_id):
         devices = DATASTORE.getAllSavedDevices()
         if(len(devices) == 0):
-            print("error! no devices")
+            logger.error("error! no devices")
             return
         device_id = devices[0].id
     sp.start_playback(device_id=device_id, uris=[episode_uri])
 
 def play_from_playlist(playist_uri, track_uri, device_id = None):
-    print("playing ", playist_uri, track_uri)
+    logger.info("playing ", playist_uri, track_uri)
     if (not device_id):
         devices = DATASTORE.getAllSavedDevices()
         if (len(devices) == 0):
-            print("error! no devices")
+            logger.error("error! no devices")
             return
         device_id = devices[0].id
     sp.start_playback(device_id=device_id, context_uri=playist_uri, offset={"uri": track_uri})
     refresh_now_playing()
 
 def play_from_show(show_uri, episode_uri, device_id = None):
-    print("playing ", show_uri, episode_uri)
+    logger.info("playing ", show_uri, episode_uri)
     if(not device_id):
         devices = DATASTORE.getAllSavedDevices()
         if (len(devices) == 0):
-            print("error! no devices")
+            logger.error("error! no devices")
             return
         device_id = devices[0].id
     sp.start_playback(device_id=device_id, context_uri=show_uri, offset={"uri": episode_uri})
@@ -347,11 +589,11 @@ def get_now_playing():
     else:
         return get_now_playing_track(response = response)
 
-def get_now_playing_track(response = None):
-    if(not response or not response['item']):
+def get_now_playing_track(response=None):
+    if not response or not response.get('item'):
         return None
 
-    context = response['context']
+    context = response.get('context')
     track = response['item']
     track_uri = track['uri']
     artist = track['artists'][0]['name']
@@ -363,35 +605,109 @@ def get_now_playing_track(response = None):
         'duration': track['duration_ms'],
         'is_playing': response['is_playing'],
         'progress': response['progress_ms'],
-        'context_name': artist,
+        'context_name': artist, # Default to artist's name
         'track_index': -1,
         'timestamp': time.time()
     }
+
     if not context:
         return now_playing
-    if (context['type'] == 'playlist'):
-        uri = context['uri']
-        playlist = DATASTORE.getPlaylistUri(uri)
-        tracks = DATASTORE.getPlaylistTracks(uri)
-        if (not playlist):
-            playlist, tracks = get_playlist(uri.split(":")[-1])
-            DATASTORE.setPlaylist(playlist, tracks)
-        now_playing['track_index'] = next(x for x, val in enumerate(tracks) 
-                                  if val.uri == track_uri) + 1
-        now_playing['track_total'] = len(tracks)
-        now_playing['context_name'] = playlist.name
-    elif (context['type'] == 'album'):
-        uri = context['uri']
-        album = DATASTORE.getAlbumUri(uri)
-        tracks = DATASTORE.getPlaylistTracks(uri)
-        if (not album):
-            album, tracks = get_album(uri.split(":")[-1])
-            DATASTORE.setAlbum(album, tracks)
-        now_playing['track_index'] = next(x for x, val in enumerate(tracks) 
-                                  if val.uri == track_uri) + 1
-        now_playing['track_total'] = len(tracks)
-        now_playing['context_name'] = album.name
+
+    context_type = context.get('type')
+    if context_type == 'playlist':
+        uri = context.get('uri')
+        if uri:
+            playlist = DATASTORE.getPlaylistUri(uri)
+            tracks = DATASTORE.getPlaylistTracks(uri)
+            if not playlist:
+                # Call the updated get_playlist() that handles exceptions
+                playlist, tracks = get_playlist(uri.split(":")[-1])
+                if playlist:
+                    DATASTORE.setPlaylist(playlist, tracks)
+                else:
+                    logger.warning(f"Playlist with URI {uri} could not be fetched or stored.")
+            
+            # Check if playlist is valid before accessing attributes
+            if playlist:
+                now_playing['context_name'] = playlist.name
+                if tracks:
+                    try:
+                        now_playing['track_index'] = next(x for x, val in enumerate(tracks) 
+                                                          if val.uri == track_uri) + 1
+                        now_playing['track_total'] = len(tracks)
+                    except StopIteration:
+                        logger.warning(f"Track {track_uri} not found in playlist {uri}.")
+
+    elif context_type == 'album':
+        uri = context.get('uri')
+        if uri:
+            album = DATASTORE.getAlbumUri(uri)
+            tracks = DATASTORE.getPlaylistTracks(uri)
+            if not album:
+                album, tracks = get_album(uri.split(":")[-1])
+                if album:
+                    DATASTORE.setAlbum(album, tracks)
+                else:
+                    logger.warning(f"Album with URI {uri} could not be fetched or stored.")
+
+            # Check if album is valid before accessing attributes
+            if album:
+                now_playing['context_name'] = album.name
+                if tracks:
+                    try:
+                        now_playing['track_index'] = next(x for x, val in enumerate(tracks) 
+                                                          if val.uri == track_uri) + 1
+                        now_playing['track_total'] = len(tracks)
+                    except StopIteration:
+                        logger.warning(f"Track {track_uri} not found in album {uri}.")
+
     return now_playing
+
+#def get_now_playing_track(response = None):
+#    if(not response or not response['item']):
+#        return None
+
+#    context = response['context']
+#    track = response['item']
+#    track_uri = track['uri']
+#    artist = track['artists'][0]['name']
+#    now_playing = {
+#        'name': track['name'],
+#        'track_uri': track_uri,
+#        'artist': artist,
+#        'album': track['album']['name'],
+#        'duration': track['duration_ms'],
+#        'is_playing': response['is_playing'],
+#        'progress': response['progress_ms'],
+#        'context_name': artist,
+#        'track_index': -1,
+#        'timestamp': time.time()
+#    }
+#    if not context:
+#        return now_playing
+#    if (context['type'] == 'playlist'):
+#        uri = context['uri']
+#        playlist = DATASTORE.getPlaylistUri(uri)
+#        tracks = DATASTORE.getPlaylistTracks(uri)
+#        if (not playlist):
+#            playlist, tracks = get_playlist(uri.split(":")[-1])
+#            DATASTORE.setPlaylist(playlist, tracks)
+#        now_playing['track_index'] = next(x for x, val in enumerate(tracks) 
+#                                  if val.uri == track_uri) + 1
+#        now_playing['track_total'] = len(tracks)
+#        now_playing['context_name'] = playlist.name
+#    elif (context['type'] == 'album'):
+#        uri = context['uri']
+#        album = DATASTORE.getAlbumUri(uri)
+#        tracks = DATASTORE.getPlaylistTracks(uri)
+#        if (not album):
+#            album, tracks = get_album(uri.split(":")[-1])
+#            DATASTORE.setAlbum(album, tracks)
+#        now_playing['track_index'] = next(x for x, val in enumerate(tracks) 
+#                                  if val.uri == track_uri) + 1
+#        now_playing['track_total'] = len(tracks)
+#        now_playing['context_name'] = album.name
+#    return now_playing
 
 def get_now_playing_episode(response = None):
     if(not response or not response['item']):
@@ -470,11 +786,15 @@ def toggle_play():
         resume()
 
 def bg_loop():
-    global sleep_time
-    while True:
-        refresh_now_playing()
-        time.sleep(sleep_time)
-        sleep_time = min(4, sleep_time * 2)
+     global sleep_time
+     while True:
+         try:
+             refresh_now_playing()
+         except Exception as e:
+             logger.error("An unhandled exception occurred in the background loop:", exc_info=True)
+
+         time.sleep(sleep_time)
+         sleep_time = min(4, sleep_time * 2)
 
 sleep_time = 0.3
 thread = threading.Thread(target=bg_loop, args=())

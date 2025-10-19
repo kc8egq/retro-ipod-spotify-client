@@ -14,15 +14,19 @@ cd $CLIENT_PATH/frontend/
 echo "Activating virtual environment..."
 source /home/kennethsebastian/env/bin/activate
 
+echo "Test clickwheel"
+$CLIENT_PATH/clickwheel/click &
+echo "End test"
+
 echo "Running spotifypod.py for authentication..."
 # Run the frontend script in the foreground. Wait for it to exit before continuing.
-python3 -u $CLIENT_PATH/frontend/spotifypod.py
+python3 -u $CLIENT_PATH/frontend/spotifypod.py &
 
 # Check if the frontend script exited successfully
 if [ $? -eq 0 ]; then
   echo "spotifypod.py finished successfully. Running clickwheel script..."
   # Change to the clickwheel directory
-  #$CLIENT_PATH/clickwheel/click
+  $CLIENT_PATH/clickwheel/click
 else
   echo "spotifypod.py failed to run. Check the log for details."
 fi

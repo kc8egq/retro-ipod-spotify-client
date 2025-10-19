@@ -4,6 +4,8 @@ from functools import lru_cache
 import logging
 import os
 
+logger = logging.getLogger(__name__)
+
 MENU_PAGE_SIZE = 6
 
 # Screen render types
@@ -17,24 +19,19 @@ LINE_HIGHLIGHT = 1
 LINE_TITLE = 2
 redirect_uri = os.getenv("SPOTIPY_REDIRECT_URI")
 
-# Configure logging at the beginning of the script
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s'
-)
 
 # Use a logger to explicitly show what is happening
-logging.info("Attempting to refresh devices. This will start the Spotipy authentication flow.")
+logger.info("Attempting to refresh devices. This will start the Spotipy authentication flow.")
 
 try:
     # This is the call that initiates the local server
     #spotify_manager.refresh_devices()
     spotify_manager.refresh_data()
-    logging.info("Device refresh completed successfully.")
+    logger.info("Device refresh completed successfully.")
 except Exception as e:
-    logging.error("An error occurred during device refresh.", exc_info=True)
-    logging.info("Spotipy might be trying to start a local server for authentication.")
-    logging.info("The redirect URI {redirect_uri} be configured in spotify_manager.py or as an environment variable.")
+    logger.error("An error occurred during device refresh.", exc_info=True)
+    logger.info("Spotipy might be trying to start a local server for authentication.")
+    logger.info("The redirect URI {redirect_uri} be configured in spotify_manager.py or as an environment variable.")
 
 class LineItem():
     def __init__(self, title = "", line_type = LINE_NORMAL, show_arrow = False):

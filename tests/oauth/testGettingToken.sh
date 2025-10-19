@@ -4,8 +4,8 @@
 exec > /tmp/start_test_getting_token_debug.log 2>&1
 echo "Script started at $(date)"
 # Set environment variables here to ensure they are propagated
-#export SPOTIPY_CLIENT_ID='584ba04bf2104c1b85727f4a59dadbe3'
-#export SPOTIPY_CLIENT_SECRET='678656228e7a4efb867d6c9f7581f127'
+#export SPOTIPY_CLIENT_ID=''
+#export SPOTIPY_CLIENT_SECRET=''
 #export SPOTIPY_REDIRECT_URI='http://127.0.0.1:5555'
 # Change to the frontend directory
 cd ~/Documents/workspace/retro-ipod-spotify-client/
