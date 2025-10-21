@@ -1,0 +1,24 @@
+#
+# These things are run when an Openbox X Session is started.
+# You may place a similar script in $HOME/.config/openbox/autostart
+# to run user-specific things.
+#
+
+# If you want to use GNOME config tools...
+
+#/home/kennethsebastian/workspace/python/start_KenIsGreat.sh &
+#/home/kennethsebastian/workspace/python/start_test.sh &
+#/home/kennethsebastian/workspace/python/start_testTkinter.sh &
+#/home/kennethsebastian/workspace/python/start_verification.sh &
+#/mnt/sharedRetroIpod/workspace/retro-ipod-spotify-client/frontend/set_x_options.sh &
+
+sudo /home/kennethsebastian/retro-ipod-spotify-client/frontend/start_retro-ipod-spotify-client.sh &
+#/mnt/sharedRetroIpod/workspace/retro-ipod-spotify-client/frontend/start_retro-ipod-spotify-client.sh &
+
+# Disable screen blanking and power management
+xset s off
+xset s noblank
+xset -dpms
+
+# Hide the cursor instantly after Openbox starts
+unclutter -idle 0.01 -root &

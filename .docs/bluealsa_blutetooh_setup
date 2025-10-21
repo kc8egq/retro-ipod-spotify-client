@@ -1,0 +1,11 @@
+sudo usermod -G bluetooth -a kennethsebastian
+I had to install the package manually as it wasnt in the libraries for apt.
+
+bluetoothctl
+Agent registered
+[CHG] Controller B8:27:EB:DF:C8:5E Pairable: yes
+
+
+Device AC:80:0A:1B:A7:0D WH-1000XM5
+Device E4:22:A5:65:F4:CD PLT_BBFIT
+

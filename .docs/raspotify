@@ -1,0 +1,8 @@
+pcm.btreceiver {
+    type bluez5
+    device "AC:80:0A:1B:A7:0D" # Replace with your device's MAC address
+    }
+    pcm.!default {
+    type plug
+    slave.pcm "btreceiver"
+    }
