@@ -20,12 +20,9 @@ LINE_TITLE = 2
 redirect_uri = os.getenv("SPOTIPY_REDIRECT_URI")
 
 
-# Use a logger to explicitly show what is happening
 logger.info("Attempting to refresh devices. This will start the Spotipy authentication flow.")
 
 try:
-    # This is the call that initiates the local server
-    #spotify_manager.refresh_devices()
     spotify_manager.refresh_data()
     logger.info("Device refresh completed successfully.")
 except Exception as e:
@@ -341,16 +338,39 @@ class PlaylistsPage(MenuPage):
     def page_at(self, index):
         return SinglePlaylistPage(self.playlists[index], self)
 
-class AlbumsPage(PlaylistsPage):
+class AlbumsPage(MenuPage):
     def __init__(self, previous_page):
-        super().__init__(previous_page)
-
-    def get_title(self):
-        return "Albums"
+        super().__init__("Albums", previous_page, has_sub_page=True)
 
     def get_content(self):
         return spotify_manager.DATASTORE.getAllSavedAlbums()
 
+    def page_at(self, index):
+        # This is a placeholder. You'll need to implement
+        # the correct logic for rendering an album page.
+        album_data = self.get_content()[index]
+        album_obj = album_data['album'] # Or album_data if it's not a dict
+        return SingleAlbumPage(album_obj, self)
+
+class SingleAlbumPage(MenuPage):
+    def __init__(self, album, previous_page):
+        super().__init__(album.name, previous_page, has_sub_page=True)
+        self.album = album
+        self.tracks = None
+
+    def get_tracks(self):
+        if self.tracks is None:
+            self.tracks = spotify_manager.DATASTORE.getAlbumTracks(self.album.uri)
+        return self.tracks
+
+    def total_size(self):
+        return self.album.track_count
+
+    def page_at(self, index):
+        track = self.get_tracks()[index]
+        command = NowPlayingCommand(lambda: spotify_manager.play_from_album(self.album.uri, track.uri, None))
+        return NowPlayingPage(self, track.title, command)
+    
 class SearchResultsPage(MenuPage):
     def __init__(self, previous_page, results):
         super().__init__("Search Results", previous_page, has_sub_page=True)
@@ -398,15 +418,19 @@ class SearchResultsPage(MenuPage):
             return 2
         return 1
 
-class NewReleasesPage(PlaylistsPage):
+class NewReleasesPage(MenuPage):
     def __init__(self, previous_page):
-        super().__init__(previous_page)
-
-    def get_title(self):
-        return "New Releases"
+        super().__init__("New Releases", previous_page, has_sub_page=True)
 
     def get_content(self):
         return spotify_manager.DATASTORE.getAllNewReleases()
+
+    def page_at(self, index):
+        # This is a placeholder. You'll need to implement
+        # the correct logic for rendering a new release album page.
+        album_data = self.get_content()[index]
+        album_obj = album_data['album']
+        return SingleAlbumPage(album_obj, self)
 
 class ArtistsPage(MenuPage):
     def __init__(self, previous_page):
@@ -427,16 +451,22 @@ class SingleArtistPage(MenuPage):
 
 class SinglePlaylistPage(MenuPage):
     def __init__(self, playlist, previous_page):
-        # Credit for code to remove emoticons from string: https://stackoverflow.com/a/49986645
-        regex_pattern = re.compile(pattern = "["
+        # Extract the UserPlaylist object from the dictionary
+        playlist_obj = playlist['playlist']
+
+        # The regex pattern is constant and can be defined once outside the method
+        regex_pattern = re.compile(pattern="["
             u"\U0001F600-\U0001F64F"  # emoticons
             u"\U0001F300-\U0001F5FF"  # symbols & pictographs
             u"\U0001F680-\U0001F6FF"  # transport & map symbols
             u"\U0001F1E0-\U0001F1FF"  # flags (iOS)
-                            "]+", flags = re.UNICODE)
+                            "]+", flags=re.UNICODE)
 
-        super().__init__(regex_pattern.sub(r'',playlist.name), previous_page, has_sub_page=True)
-        self.playlist = playlist
+        super().__init__(regex_pattern.sub(r'', playlist_obj.name), previous_page, has_sub_page=True)
+        
+        # Correctly set self.playlist to the UserPlaylist object
+        self.playlist = playlist_obj
+        # You can set self.tracks here or retrieve them on demand
         self.tracks = None
 
     def get_tracks(self):
@@ -453,14 +483,15 @@ class SinglePlaylistPage(MenuPage):
         return NowPlayingPage(self, track.title, command)
 
 class SingleShowPage(MenuPage):
-    def __init__(self, show, previous_page):
-        super().__init__(show.name, previous_page, has_sub_page=True)
-        self.show = show
+    def __init__(self, show_data, previous_page):
+        show_obj = show_data['show']
+        super().__init__(show_obj.name, previous_page, has_sub_page=True)
+        self.show = show_obj
         self.episodes = None
 
     def get_episodes(self):
         if self.episodes is None:
-            self.episodes = spotify_manager.DATASTORE.getShowEpisodes(self.show.uri)
+            self.episodes = spotify_manager._redis_datastore.getShowEpisodesUri(self.show.uri)
         return self.episodes
 
     def total_size(self):

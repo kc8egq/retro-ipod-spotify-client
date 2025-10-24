@@ -48,10 +48,10 @@ class Datastore():
 
     def setPlaylist(self, playlist, tracks, index = -1):
         playlist_id = playlist.uri.split(":")[-1]
-        self.r.set("playlist-uri:"+str(playlist_id), pickle.dumps(playlist))
-        self.r.set("playlist-tracks:"+str(playlist_id), pickle.dumps(tracks))
+        self.r.set(f"playlist-uri:{playlist_id}", pickle.dumps(playlist))
+        self.r.set(f"playlist-tracks:{playlist_id}", pickle.dumps(tracks))
         if (index > -1):
-            self.r.set("playlist-index:"+str(index), playlist_id)
+            self.r.set("playlist-index:{index}", playlist_id)
 
     def setArtist(self, index, artist):
         self.r.set("artist:"+str(index), pickle.dumps(artist))
@@ -65,10 +65,21 @@ class Datastore():
 
     @lru_cache(maxsize=50)
     def getPlaylist(self, index):
-        playlist_uri = self.r.get("playlist-index:"+str(index))
-        if (playlist_uri is None):
+        playlist_uri_bytes = self.r.get("playlist-index:"+str(index))
+        if playlist_uri_bytes is None:
             return None
-        return self.getPlaylistUri(playlist_uri.decode('utf-8'))
+
+        playlist_uri = playlist_uri_bytes.decode('utf-8')
+
+        return self.getPlaylistUri(playlist_uri)
+
+    @lru_cache(maxsize=50)
+    def getShowEpisodesUri(self, show_uri):
+        show_id = show_uri.split(":")[-1]
+        episodes = self.r.get(f"show-episodes:{show_id}")
+        if episodes:
+            return pickle.loads(episodes)
+        return []
 
     def getShowEpisodes(self, show_uri):
         show_id = show_uri.split(":")[-1]
@@ -78,11 +89,10 @@ class Datastore():
         return pickle.loads(pickled_sh)
 
     def getPlaylistTracks(self, playlist_uri):
-        playlist_id = playlist_uri.split(":")[-1]
-        pickled_pl = self.r.get("playlist-tracks:"+str(playlist_id))
-        if (pickled_pl is None):
-            return None
-        return pickle.loads(pickled_pl)
+        tracks = self.r.get("playlist-tracks:" + playlist_uri.split(":")[-1])
+        if tracks:
+            return pickle.loads(tracks)
+        return []
 
     @lru_cache(maxsize=50)
     def getAlbum(self, index):
@@ -107,12 +117,16 @@ class Datastore():
         return pickle.loads(pickled_sh)
 
     @lru_cache(maxsize=50)
-    def getPlaylistUri(self, uri):
-        playlist_id = str(uri).split(":")[-1]
-        pickled_pl = self.r.get("playlist-uri:"+str(playlist_id))
-        if (not pickled_pl):
+    def getPlaylistUri(self, playlist_uri):
+        playlist_obj_bytes = self.r.get(f"playlist-uri:{playlist_uri}")
+        tracks_bytes = self.r.get(f"playlist-tracks:{playlist_uri}")
+        
+        if playlist_obj_bytes and tracks_bytes:
+            playlist_obj = pickle.loads(playlist_obj_bytes)
+            tracks = pickle.loads(tracks_bytes)
+            return {'playlist': playlist_obj, 'tracks': tracks}
+        else:
             return None
-        return pickle.loads(pickled_pl)
 
     @lru_cache(maxsize=50)
     def getAlbumUri(self, uri):
@@ -135,7 +149,7 @@ class Datastore():
         return pickle.loads(pickled_pl)
 
     def setSavedTrack(self, index, track):
-        self.r.set("track:"+str(index), pickle.dumps(track))
+        self.r.set(f"track:{index}", pickle.dumps(track))
 
     def getSavedTrack(self, index):
         pickled_pl = self.r.get("track:"+str(index))
@@ -156,17 +170,55 @@ class Datastore():
         return list(map(lambda idx: self._getSavedItem(idx), self.r.keys("device:*")))
 
     def getAllSavedPlaylists(self):
-        return list(map(lambda idx: self._getSavedItem(idx), self.r.keys("playlist-uri:*")))
+        playlist_keys = self.r.keys("playlist-index:*")
+        playlists_data = []
+        for key in playlist_keys:
+            index = int(key.decode('utf-8').split(':')[-1])
+            playlist_id_bytes = self.r.get(key)
+            if playlist_id_bytes:
+                playlist_id = playlist_id_bytes.decode('utf-8')
+                playlist_obj = pickle.loads(self.r.get(f"playlist-uri:{playlist_id}"))
+                tracks = pickle.loads(self.r.get(f"playlist-tracks:{playlist_id}"))
+                playlists_data.append({'playlist': playlist_obj, 'tracks': tracks})
+        return playlists_data
 
     def getAllSavedAlbums(self):
-        return list(map(lambda idx: self._getSavedItem(idx), self.r.keys("album-uri:*")))
+        album_keys = self.r.keys("album-index:*")
+        albums_data = []
+        for key in album_keys:
+            index = int(key.decode('utf-8').split(':')[-1])
+            album_id_bytes = self.r.get(key)
+            if album_id_bytes:
+                album_id = album_id_bytes.decode('utf-8')
+                album_obj = pickle.loads(self.r.get(f"album-uri:{album_id}"))
+                tracks = pickle.loads(self.r.get(f"playlist-tracks:{album_id}"))
+                albums_data.append({'album': album_obj, 'tracks': tracks})
+        return albums_data
 
     def getAllNewReleases(self):
         return list(map(lambda idx: self._getSavedItem(idx), self.r.keys("nr-uri:*")))
 
     def getAllSavedShows(self):
-        return list(map(lambda idx: self._getSavedItem(idx), self.r.keys("show-uri:*")))
+        show_keys = self.r.keys("show-index:*")
+        shows_data = []
+        for key in show_keys:
+            index = int(key.decode('utf-8').split(':')[-1])
+            show_id_bytes = self.r.get(key)
+            if show_id_bytes:
+                show_id = show_id_bytes.decode('utf-8')
+                show_obj = pickle.loads(self.r.get(f"show-uri:{show_id}"))
+                episodes = pickle.loads(self.r.get(f"show-episodes:{show_id}"))
+                shows_data.append({'show': show_obj, 'episodes': episodes})
+        return shows_data
 
+    def getAllSavedArtists(self):
+        artist_keys = self.r.keys("artist:*")
+        artists_data = []
+        for key in artist_keys:
+            artist_obj = pickle.loads(self.r.get(key))
+            artists_data.append(artist_obj)
+        return artists_data
+    
     def clearDevices(self):
         devices = self.r.keys("device:*")
         if (len(devices) == 0):

@@ -1,7 +1,3 @@
-# This code is a mess.
-# This is me learning Python as I go.
-# This is not how I write code for my day job.
-
 import tkinter as tk 
 import socket
 import json
@@ -31,14 +27,14 @@ UDP_PORT = 9090
 
 DIVIDER_HEIGHT = 3
 #mac keys
-#UP_KEY_CODE = 2113992448 if platform == "darwin" else 111 #up arrow
-#DOWN_KEY_CODE = 2097215233 if platform == "darwin" else 116 #down arrow
-#LEFT_KEY_CODE = 2063660802 if platform == "darwin" else 113 #left arrow
-#RIGHT_KEY_CODE = 2080438019 if platform == "darwin" else 114 #right arrow
-#PREV_KEY_CODE = 855638143 if platform == "darwin" else 0 #backpace
-#NEXT_KEY_CODE = 754974830 if platform == "darwin" else 0 #n
-#PLAY_KEY_CODE = 587202672 if platform == "darwin" else 0 #p
-#Og 
+# UP_KEY_CODE = 2113992448 if platform == "darwin" else 111 #up arrow
+# DOWN_KEY_CODE = 2097215233 if platform == "darwin" else 116 #down arrow
+# LEFT_KEY_CODE = 2063660802 if platform == "darwin" else 113 #left arrow
+# RIGHT_KEY_CODE = 2080438019 if platform == "darwin" else 114 #right arrow
+# PREV_KEY_CODE = 855638143 if platform == "darwin" else 0 #backpace
+# NEXT_KEY_CODE = 754974830 if platform == "darwin" else 0 #n
+# PLAY_KEY_CODE = 587202672 if platform == "darwin" else 0 #p
+
 UP_KEY_CODE = 8255233 if platform == "darwin" else 111
 DOWN_KEY_CODE = 8320768 if platform == "darwin" else 116
 LEFT_KEY_CODE = 8124162 if platform == "darwin" else 113

@@ -1,1 +1,10 @@
 pip install requests
+
+
+In the python library
+
+find /Users/kennethsebastian/venv -name "client.py" <--this guy has a bug
+Original code: token = self.auth_manager.get_access_token(as_dict=False)
+Updated code: token = self.auth_manager.get_access_token()
+
+./env/lib/python3.11/site-packages/spotipy/client.py

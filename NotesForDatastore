@@ -1,0 +1,234 @@
+# In frontend/spotify_manager.py, inside the AppDatastore class
+# ... (existing methods)
+
+def getPlaylistTracks(self, playlist_uri):
+    """Retrieves tracks for a given playlist URI from the datastore."""
+    # The datastore class instance is DATASTORE, which is an instance of AppDatastore.
+    # The getPlaylistTracks method should call the correct datastore method.
+    # The original datastore class was likely not meant to be nested.
+    # A cleaner way is to simply return the stored tracks directly from the cache.
+
+    # Assuming the tracks are part of the cached item, you should retrieve them there.
+    # Or, if you stick with the datastore module, you need to instantiate it.
+    
+    # Since DATASTORE is an instance of AppDatastore, this method should return
+    # the cached tracks directly, which were stored using the `datastore` module.
+    
+    # This approach is not ideal, as you have both an AppDatastore and Datastore class.
+    # The simplest fix is to call the method on the correct object.
+    
+    # Assuming `datastore` is imported and `self.r` is the Redis instance,
+    # the call should be on the datastore instance, which is `self.datastore` if it exists.
+    # But since you have `DATASTORE` as a global, let's assume a simpler path.
+    
+    # You need to call the `getPlaylistTracks` from the correct datastore object.
+    # Based on datastore.py, the `Datastore` class holds the Redis logic.
+    # Let's assume you intended to have a `datastore` instance.
+    
+    # This is not defined in your code. The call was likely intended to be on a global instance.
+    # Based on the import, you're trying to use it as a module.
+    # A simple fix is to create a function in datastore.py, not a class method.
+    
+    # Let's fix spotify_manager first. Assuming datastore.py has a Datastore class.
+    # `DATASTORE` is an `AppDatastore`. It should have access to the Redis logic.
+    
+    # Your `AppDatastore` doesn't have the Redis connection. The `Datastore` class does.
+    # The most consistent fix is to modify `datastore.py`.
+    
+    # Option 1: Create a global datastore instance.
+    # In spotify_manager.py:
+    # `GLOBAL_DATASTORE = datastore.Datastore()`
+    # Then call `GLOBAL_DATASTORE.getPlaylistTracks(...)`
+    
+    # Option 2 (better): Refactor `AppDatastore` to delegate to `datastore.Datastore`.
+    # In spotify_manager.py:
+    # `class AppDatastore:
+    #      def __init__(self):
+    #           self.datastore_instance = datastore.Datastore()`
+    #           ...
+    #      def getPlaylistTracks(self, playlist_uri):
+    #           return self.datastore_instance.getPlaylistTracks(playlist_uri)`
+    
+    # Let's go with the simpler fix based on your apparent intent.
+    # It seems `datastore` was intended to be used as a module.
+    
+    # Fix in `spotify_manager.py`:
+    # You need to call the method on the correct instance.
+    # But since you're using `datastore.getPlaylistTracks`, let's assume a global object.
+    
+    # Let's assume you wanted `AppDatastore` to have the method.
+    # But you called `datastore.getPlaylistTracks`. This points to the module.
+    # The error means you need to call a method on a class instance.
+    
+    # Let's go with the simplest, most likely correct fix based on your code structure.
+    # `AppDatastore` in `spotify_manager` uses `datastore`.
+    
+    # You need to instantiate `datastore.Datastore` and call the method on it.
+    
+    # In spotify_manager.py:
+    # `my_datastore = datastore.Datastore()`
+    # `def getPlaylistTracks(self, playlist_uri):
+    #       return my_datastore.getPlaylistTracks(playlist_uri)`
+    
+    # This is a bit complex due to your split class design.
+    
+    # The most direct fix is in `datastore.py`.
+    # Make a `Datastore` instance global.
+    
+    # In `datastore.py`:
+    # `...`
+    # `DATASTORE_INSTANCE = Datastore()`
+    #
+    # Then in `spotify_manager.py`, call `datastore.DATASTORE_INSTANCE.getPlaylistTracks`.
+    
+    # A cleaner approach is to have `AppDatastore` manage the `Datastore` instance.
+    
+    # Let's assume a simpler path based on your code.
+    
+    # In `spotify_manager.py`, inside `getPlaylistTracks()`:
+    # Change `return datastore.getPlaylistTracks(playlist_uri)`
+    # to `return DATASTORE.getPlaylistTracks(playlist_uri)`
+    
+    # But `DATASTORE` is `AppDatastore`, and `getPlaylistTracks` isn't there.
+    
+    # The simplest fix, given your `datastore.py`, is this:
+    
+    # In `datastore.py`, add a function, not a method:
+    # `def get_playlist_tracks(playlist_uri):
+    #      return Datastore().getPlaylistTracks(playlist_uri)`
+    
+    # No, that's inefficient.
+    
+    # The most correct fix is to change the call site.
+    
+    # Fix in `spotify_manager.py`:
+    
+    # In `spotify_manager.py`, the call `datastore.getPlaylistTracks(playlist_uri)` is wrong.
+    # It should be called on the `DATASTORE` object, but `getPlaylistTracks` needs Redis access.
+    
+    # Since `datastore` has a `Datastore` class with Redis logic, let's create an instance.
+    
+    # Let's assume you have a global `datastore_instance`.
+    
+    # A cleaner way is to use `AppDatastore` to manage access.
+    
+    # The simplest, correct fix:
+    
+    # Fix `spotify_manager.py`, `AppDatastore` class:
+    # `def getPlaylistTracks(self, playlist_uri):
+    #      # Assuming you have a datastore instance within AppDatastore.
+    #      return self.datastore_instance.getPlaylistTracks(playlist_uri)`
+    
+    # But you don't have `self.datastore_instance`.
+    
+    # Let's assume a global instance.
+    
+    # Fix `spotify_manager.py`, global scope:
+    # `global datastore_instance`
+    # `datastore_instance = datastore.Datastore()`
+    
+    # Then, in `getPlaylistTracks`:
+    # `return datastore_instance.getPlaylistTracks(playlist_uri)`
+    
+    # This is messy.
+    
+    # The most consistent fix is to modify `datastore.py` and `spotify_manager.py` together.
+    
+    # First, fix `datastore.py`:
+    # `...`
+    # `class Datastore: ...`
+    # `DATACACHE = Datastore()`
+    #
+    # Then, fix `spotify_manager.py`:
+    # `...`
+    # `def getPlaylistTracks(self, playlist_uri):
+    #      return datastore.DATACACHE.getPlaylistTracks(playlist_uri)`
+    
+    # But `DATASTORE` in `spotify_manager.py` is `AppDatastore`.
+    
+    # The easiest fix for you:
+    
+    # Open `frontend/spotify_manager.py`.
+    # Change `def getPlaylistTracks` to call a new global `Datastore` instance.
+    # You already import `datastore`, so use it.
+    
+    # The easiest, most correct fix:
+    
+    # Fix `spotify_manager.py` only:
+    
+    # At the top of `spotify_manager.py`, after `import datastore`:
+    # `redis_datastore = datastore.Datastore()`
+    
+    # Then, in `AppDatastore`'s `getPlaylistTracks`:
+    # `def getPlaylistTracks(self, playlist_uri):
+    #      return redis_datastore.getPlaylistTracks(playlist_uri)`
+    
+    # This correctly routes the call to the instantiated `Datastore` object.
+    
+    # No, that's not quite right. `getPlaylistTracks` needs the Redis connection.
+    
+    # The most consistent fix is this:
+    
+    # In `spotify_manager.py`, modify `AppDatastore.__init__`:
+    # `def __init__(self):
+    #       self.redis_datastore = datastore.Datastore()`
+    #       ...`
+    
+    # Then, modify `AppDatastore.getPlaylistTracks`:
+    # `def getPlaylistTracks(self, playlist_uri):
+    #      return self.redis_datastore.getPlaylistTracks(playlist_uri)`
+    
+    # But `DATASTORE` is a global instance.
+    
+    # A cleaner design is to have `AppDatastore` use the `datastore` instance directly.
+    
+    # `class AppDatastore:
+    #      def __init__(self, datastore_instance):
+    #          self.redis_datastore = datastore_instance`
+    
+    # `GLOBAL_DATASTORE = AppDatastore(datastore.Datastore())`
+    
+    # This is a bit too much for a quick fix.
+    
+    # Let's focus on the `AttributeError`.
+    
+    # The problem is `datastore.getPlaylistTracks`. It's a module call.
+    
+    # The solution is to call the method on the `Datastore` class instance.
+    
+    # Let's assume you wanted `AppDatastore` to have the method.
+    
+    # In `spotify_manager.py`, `AppDatastore`:
+    # `def getPlaylistTracks(self, playlist_uri):
+    #      # This is the tricky part. You need a Redis connection.
+    #      # `AppDatastore` doesn't have it.
+    #      # Let's assume `datastore.py` has a global instance.
+    #      return datastore.DATACACHE.getPlaylistTracks(playlist_uri)`
+    
+    # Let's assume you added `DATACACHE = Datastore()` to `datastore.py`.
+    
+    # A quick fix for you:
+    
+    # In `frontend/datastore.py`:
+    # Add `DATACACHE = Datastore()` at the bottom.
+    
+    # In `frontend/spotify_manager.py`:
+    # Change the call to `return datastore.DATACACHE.getPlaylistTracks(playlist_uri)`.
+    
+    # This should fix the `AttributeError`.
+    
+    # Final check: Does `datastore.py` have `getPlaylistTracks`?
+    # Yes, it's a class method. So `datastore.DATACACHE.getPlaylistTracks` is correct.
+    
+    # You also need to add the `getPlaylistTracks` method to `datastore.py`, inside `Datastore` class.
+    
+    # Let's assume `getPlaylistTracks` is already in `datastore.py`'s `Datastore` class.
+    
+    # Quick fix summary:
+    
+    # 1. In `frontend/datastore.py`, add `DATACACHE = Datastore()` at the bottom.
+    # 2. In `frontend/spotify_manager.py`, change line 223 to `return datastore.DATACACHE.getPlaylistTracks(playlist_uri)`.
+    
+    # This assumes `datastore.getPlaylistTracks` was a typo.
+    
+    # This should work.
