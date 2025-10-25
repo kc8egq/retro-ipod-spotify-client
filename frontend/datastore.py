@@ -1,12 +1,14 @@
 import redis
 import pickle
 from functools import lru_cache 
+import logging
 
 class Datastore():
     def __init__(self):
         self.now_playing = None
         self.r = redis.Redis()
-
+        self.logger = logging.getLogger(__name__)
+        
     def getPlaylistCount(self):
         return len(self.r.keys("playlist-index:*"))
 
@@ -39,19 +41,20 @@ class Datastore():
         if (index > -1):
             self.r.set("nr-index:"+str(index), album_id)
 
-    def setAlbum(self, album, tracks, index = -1):
+    def setAlbum(self, album, tracks, index=-1):
         album_id = album.uri.split(":")[-1]
-        self.r.set("album-uri:"+str(album_id), pickle.dumps(album))
-        self.r.set("playlist-tracks:"+str(album_id), pickle.dumps(tracks))
+        self.r.set(f"album-uri:{album_id}", pickle.dumps(album))
+        # Change the key to "album-tracks"
+        self.r.set(f"album-tracks:{album_id}", pickle.dumps(tracks))
         if (index > -1):
             self.r.set("album-index:"+str(index), album_id)
 
-    def setPlaylist(self, playlist, tracks, index = -1):
+    def setPlaylist(self, playlist, tracks, index=-1):
         playlist_id = playlist.uri.split(":")[-1]
         self.r.set(f"playlist-uri:{playlist_id}", pickle.dumps(playlist))
         self.r.set(f"playlist-tracks:{playlist_id}", pickle.dumps(tracks))
-        if (index > -1):
-            self.r.set("playlist-index:{index}", playlist_id)
+        if index > -1:
+            self.r.set(f"playlist-index:{index}", playlist_id)
 
     def setArtist(self, index, artist):
         self.r.set("artist:"+str(index), pickle.dumps(artist))
@@ -119,19 +122,23 @@ class Datastore():
     @lru_cache(maxsize=50)
     def getPlaylistUri(self, playlist_uri):
         playlist_obj_bytes = self.r.get(f"playlist-uri:{playlist_uri}")
-        tracks_bytes = self.r.get(f"playlist-tracks:{playlist_uri}")
         
-        if playlist_obj_bytes and tracks_bytes:
-            playlist_obj = pickle.loads(playlist_obj_bytes)
-            tracks = pickle.loads(tracks_bytes)
-            return {'playlist': playlist_obj, 'tracks': tracks}
-        else:
-            return None
+        if playlist_obj_bytes:
+            tracks_bytes = self.r.get(f"playlist-tracks:{playlist_uri}")
+            if tracks_bytes:
+                playlist_obj = pickle.loads(playlist_obj_bytes)
+                tracks = pickle.loads(tracks_bytes)
+                return {'playlist': playlist_obj, 'tracks': tracks}
+        
+        self.r.delete(f"playlist-uri:{playlist_uri}")
+        self.r.delete(f"playlist-tracks:{playlist_uri}")
+        
+        return None
 
     @lru_cache(maxsize=50)
     def getAlbumUri(self, uri):
         album_id = str(uri).split(":")[-1]
-        pickled_pl = self.r.get("album-uri:"+str(album_id))
+        pickled_pl = self.r.get(f"album-uri:{album_id}")
         if (not pickled_pl):
             return None
         return pickle.loads(pickled_pl)
@@ -183,16 +190,28 @@ class Datastore():
         return playlists_data
 
     def getAllSavedAlbums(self):
+        self.logger.info("Attempting to get all saved albums.")
         album_keys = self.r.keys("album-index:*")
+        self.logger.info(f"Found {len(album_keys)} album index keys.")
+
         albums_data = []
         for key in album_keys:
-            index = int(key.decode('utf-8').split(':')[-1])
             album_id_bytes = self.r.get(key)
             if album_id_bytes:
                 album_id = album_id_bytes.decode('utf-8')
-                album_obj = pickle.loads(self.r.get(f"album-uri:{album_id}"))
-                tracks = pickle.loads(self.r.get(f"playlist-tracks:{album_id}"))
-                albums_data.append({'album': album_obj, 'tracks': tracks})
+                self.logger.info(f"Processing album-id: {album_id}")
+                album_obj_bytes = self.r.get(f"album-uri:{album_id}")
+                tracks_bytes = self.r.get(f"album-tracks:{album_id}")
+
+                if album_obj_bytes and tracks_bytes:
+                    album_obj = pickle.loads(album_obj_bytes)
+                    tracks = pickle.loads(tracks_bytes)
+                    albums_data.append({'album': album_obj, 'tracks': tracks})
+                    self.logger.info(f"Successfully loaded album '{album_obj.name}' with {len(tracks)} tracks.")
+                else:
+                    self.logger.warning(f"Failed to find complete data for album-id: {album_id}. Missing album_obj or tracks.")
+
+        self.logger.info(f"Returning {len(albums_data)} albums.")
         return albums_data
 
     def getAllNewReleases(self):

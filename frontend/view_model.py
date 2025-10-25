@@ -30,6 +30,7 @@ except Exception as e:
     logger.info("Spotipy might be trying to start a local server for authentication.")
     logger.info("The redirect URI {redirect_uri} be configured in spotify_manager.py or as an environment variable.")
 
+
 class LineItem():
     def __init__(self, title = "", line_type = LINE_NORMAL, show_arrow = False):
         self.title = title
@@ -279,19 +280,39 @@ class MenuPage():
     def render(self):
         lines = []
         total_size = self.total_size()
+        logger.info(f"Rendering menu for {self.header}. Total size: {total_size}. Page start: {self.page_start}")
+        
         for i in range(self.page_start, self.page_start + MENU_PAGE_SIZE):
             if (i < total_size):
                 page = self.page_at(i)
-                if (page is None) :
-                    lines.append(EMPTY_LINE_ITEM)
+                if (page is None):
+                    logger.warning(f"Menu item at index {i} returned None.")
+                    lines.append(LineItem("Error", LINE_NORMAL, False)) # Add a placeholder
                 else:
-                    line_type = LINE_TITLE if page.is_title else \
-                        LINE_HIGHLIGHT if i == self.index else LINE_NORMAL
-                    lines.append(LineItem(page.header, line_type, page.has_sub_page))
+                    is_highlighted = (i == self.index)
+                    line_item_title = page.header
+                    if line_item_title is None:
+                        logger.warning(f"Page at index {i} has no header.")
+                        line_item_title = "Untitled Page"
+
+                    lines.append(LineItem(
+                        line_item_title, 
+                        LINE_HIGHLIGHT if is_highlighted else LINE_NORMAL,
+                        page.has_sub_page
+                    ))
             else:
                 lines.append(EMPTY_LINE_ITEM)
-        return MenuRendering(lines=lines, header=self.header, page_start=self.index, total_count=total_size)
+        
+        return MenuRendering(self.header, lines, self.page_start, total_size)
+ 
+class ErrorPage(MenuPage):
+    def __init__(self, message, previous_page):
+        super().__init__("Error", previous_page, has_sub_page=False)
+        self.message = message
 
+    def get_content(self):
+        return [self.message]  
+         
 class ShowsPage(MenuPage):
     def __init__(self, previous_page):
         super().__init__(self.get_title(), previous_page, has_sub_page=True)
@@ -341,34 +362,46 @@ class PlaylistsPage(MenuPage):
 class AlbumsPage(MenuPage):
     def __init__(self, previous_page):
         super().__init__("Albums", previous_page, has_sub_page=True)
+        self.logger = logging.getLogger(__name__)
 
     def get_content(self):
-        return spotify_manager.DATASTORE.getAllSavedAlbums()
-
-    def page_at(self, index):
-        # This is a placeholder. You'll need to implement
-        # the correct logic for rendering an album page.
-        album_data = self.get_content()[index]
-        album_obj = album_data['album'] # Or album_data if it's not a dict
-        return SingleAlbumPage(album_obj, self)
-
-class SingleAlbumPage(MenuPage):
-    def __init__(self, album, previous_page):
-        super().__init__(album.name, previous_page, has_sub_page=True)
-        self.album = album
-        self.tracks = None
-
-    def get_tracks(self):
-        if self.tracks is None:
-            self.tracks = spotify_manager.DATASTORE.getAlbumTracks(self.album.uri)
-        return self.tracks
+        self.logger.info("AlbumsPage.get_content called.")
+        albums = spotify_manager.DATASTORE.getAllSavedAlbums()
+        self.logger.info(f"AlbumsPage.get_content returned {len(albums)} albums.")
+        return albums
 
     def total_size(self):
-        return self.album.track_count
+        # Add logging to check the total size
+        size = len(self.get_content())
+        self.logger.info(f"AlbumsPage.total_size() called, returning {size}")
+        return size
+        
+    def page_at(self, index):
+        self.logger.info(f"AlbumsPage.page_at({index}) called.")
+        try:
+            album_data = self.get_content()[index]
+            album_name = album_data['album'].name
+            self.logger.info(f"Creating SingleAlbumPage for album '{album_name}'.")
+            return SingleAlbumPage(album_data, self)
+        except IndexError:
+            self.logger.error(f"IndexError: Invalid index {index} for albums list.")
+            return ErrorPage("Album not found", self)
+
+class SingleAlbumPage(MenuPage):
+    def __init__(self, album_data, previous_page):
+        super().__init__(album_data['album'].name, previous_page, has_sub_page=True)
+        self.album_data = album_data
+
+    def get_content(self):
+        return self.album_data['tracks']
+
+    def total_size(self):
+        return self.album_data['album'].track_count
 
     def page_at(self, index):
-        track = self.get_tracks()[index]
-        command = NowPlayingCommand(lambda: spotify_manager.play_from_album(self.album.uri, track.uri, None))
+        track = self.get_content()[index]
+        album_uri = self.album_data['album'].uri
+        command = NowPlayingCommand(lambda: spotify_manager.play_from_album(album_uri, track.uri, None))
         return NowPlayingPage(self, track.title, command)
     
 class SearchResultsPage(MenuPage):
@@ -552,6 +585,9 @@ class PlaceHolderPage(MenuPage):
 class RootPage(MenuPage):
     def __init__(self, previous_page):
         super().__init__("sPot", previous_page, has_sub_page=True)
+        # Instantiate the logger object for this class
+        self.logger = logging.getLogger(self.__class__.__name__) 
+        
         self.pages = [
             ArtistsPage(self),
             AlbumsPage(self),
@@ -561,6 +597,10 @@ class RootPage(MenuPage):
             SearchPage(self),
             NowPlayingPage(self, "Now Playing", NowPlayingCommand())
         ]
+        self.logger.info(f"Main menu created with {len(self.pages)} items.")
+        for page in self.pages:
+            self.logger.info(f"  - Page added: {page.header}")
+
         self.index = 0
         self.page_start = 0
     
@@ -573,4 +613,12 @@ class RootPage(MenuPage):
         return len(self.get_pages())
 
     def page_at(self, index):
-        return self.get_pages()[index]
+        pages = self.get_pages()
+        if 0 <= index < len(pages):
+            selected_page = pages[index]
+            # Now that self.logger exists, this line will no longer crash
+            self.logger.info(f"Accessing page at index {index}: {selected_page.header}")
+            return selected_page
+        else:
+            self.logger.warning(f"Invalid page index requested: {index}")
+            return None

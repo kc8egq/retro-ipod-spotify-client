@@ -91,18 +91,20 @@ class SearchResults():
         self.albums = albums
         self.album_track_map = album_track_map
 
-scope = "user-follow-read," \
-        "user-library-read," \
-        "user-library-modify," \
-        "user-modify-playback-state," \
-        "user-read-playback-state," \
-        "user-read-currently-playing," \
-        "app-remote-control," \
-        "playlist-read-private," \
-        "playlist-read-collaborative," \
-        "playlist-modify-public," \
-        "playlist-modify-private," \
-        "streaming"
+scope = "user-follow-read,user-library-read,user-library-modify,user-modify-playback-state,user-read-playback-state,user-read-currently-playing,app-remote-control,playlist-read-private,playlist-read-collaborative,playlist-modify-public,playlist-modify-private,streaming"
+
+# scope = "user-follow-read," \
+#         "user-library-read," \
+#         "user-library-modify," \
+#         "user-modify-playback-state," \
+#         "user-read-playback-state," \
+#         "user-read-currently-playing," \
+#         "app-remote-control," \
+#         "playlist-read-private," \
+#         "playlist-read-collaborative," \
+#         "playlist-modify-public," \
+#         "playlist-modify-private," \
+#         "streaming"
 
 class FileCacheHandler(CacheHandler):
     def __init__(self, filename="token_cache.json"):
@@ -423,44 +425,42 @@ def refresh_data():
 
     logger.info(f"Followed Artists fetched: {_redis_datastore.getArtistCount()}")
 
-
     logger.info("Fetching Playlists")
     try:
         results = sp.current_user_playlists(limit=pageSize)
         totalindex = 0
         offset = 0
 
-        while results and results.get('next'):
+        while results and results.get('items'):
             for idx, item in enumerate(results['items']):
                 tracks = get_playlist_tracks(item['id'])
-                _redis_datastore.setPlaylist(UserPlaylist(item['name'], totalindex, item['uri'], len(tracks)), tracks, index=idx + offset)
-                totalindex += 1
-            results = sp.next(results)
-
+                if tracks:
+                    _redis_datastore.setPlaylist(UserPlaylist(item['name'], totalindex, item['uri'], len(tracks)), tracks, index=idx + offset)
+                    totalindex += 1
+            
             if results.get('next'):
                 offset += pageSize
                 results = sp.next(results)
             else:
-                results = None      
+                results = None
+
     except spotipy.exceptions.SpotifyException as e:
         logger.error(f"Error fetching user playlists: {e}", exc_info=True)
 
     logger.info(f"Playlists fetched: {_redis_datastore.getPlaylistCount()}")
  
-    logger.info("Fetching Saved Alblums")
+    logger.info("Fetching Saved Albums")
     try:
         results = sp.current_user_saved_albums(limit=pageSize)
         totalindex = 0
         offset = 0
 
-
-        while results and results.get('next'):
-            offset = results.get('offset', 0)
+        while results and results.get('items'):
             for idx, item in enumerate(results['items']):
                 album, tracks = parse_album(item['album'])
-                _redis_datastore.setAlbum(album, tracks, index=idx + offset)
-            results = sp.next(results)
-
+                if album:
+                    _redis_datastore.setAlbum(album, tracks, index=idx + offset)
+                    totalindex += 1
             if results.get('next'):
                 offset += pageSize
                 results = sp.next(results)

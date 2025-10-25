@@ -1,3 +1,30 @@
+import logging
+import os
+
+# Define the log file path
+LOG_FILE_PATH = '/tmp/retro_ipod_spotify_client.log'
+
+def setup_root_logger(log_file, level=logging.INFO):
+    """Sets up the root logger for the application."""
+    log_dir = os.path.dirname(log_file)
+    if log_dir and not os.path.exists(log_dir):
+        os.makedirs(log_dir)
+
+    # Configure the root logger. `force=True` ensures it works even if
+    # another module has implicitly called basicConfig().
+    logging.basicConfig(
+        level=level,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        filename=log_file,
+        filemode='a',
+        force=True  # This is the key to overwriting previous config
+    )
+
+# 2. Call the logger setup function immediately
+setup_root_logger(LOG_FILE_PATH)
+logger = logging.getLogger(__name__)
+logger.info("Main application started.")
+
 import tkinter as tk 
 import socket
 import json
@@ -8,11 +35,8 @@ from tkinter import ttk
 from view_model import *
 from PIL import ImageTk, Image, ImageEnhance, ImageOps
 from sys import platform
-import os
 import subprocess
 from pathlib import Path   
-import os
-import logging
 import time
 
 LARGEFONT =("ChicagoFLF", 90) 
@@ -49,28 +73,6 @@ wheel_position = -1
 last_button = -1
 
 last_interaction = time.time()
-def setup_logger(name, log_file, level=logging.INFO):
-    """Function to set up a logger with a file handler."""
-    logger = logging.getLogger(name)
-    logger.setLevel(level)
-    logger.propagate = False  # Critical to prevent logs from going to the root logger
-
-    log_dir = os.path.dirname(log_file)
-    if log_dir and not os.path.exists(log_dir):
-        os.makedirs(log_dir)
-
-    file_handler = logging.FileHandler(log_file)
-    formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-    file_handler.setFormatter(formatter)
-    logger.addHandler(file_handler)
-    return logger
-
-# Set up loggers for all modules before starting the app
-setup_logger('spotifypod', '/tmp/spotifypod.log')
-setup_logger('view_model', '/tmp/view_model.log')
-setup_logger('spotify_manager', '/tmp/spotify_manager.log')
-# Get the logger for this module to use in the script
-logger = logging.getLogger('spotifypod')
 
 
 
