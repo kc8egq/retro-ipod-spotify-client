@@ -11,7 +11,7 @@ def setup_root_logger(log_file, level=logging.INFO):
         os.makedirs(log_dir)
 
     # Configure the root logger. `force=True` ensures it works even if
-    # another module has implicitly called basicConfig().
+    # another module has implicitly called basicConfig().``
     logging.basicConfig(
         level=level,
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',

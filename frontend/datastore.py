@@ -36,10 +36,11 @@ class Datastore():
 
     def setNewRelease(self, album, tracks, index = -1):
         album_id = album.uri.split(":")[-1]
-        self.r.set("nr-uri:"+str(album_id), pickle.dumps(album))
-        self.r.set("playlist-tracks:"+str(album_id), pickle.dumps(tracks))
+        self.r.set(f"nr-uri:{album_id}", pickle.dumps(album))
+        # Correct the key prefix here from "playlist-tracks" to "nr-tracks"
+        self.r.set(f"nr-tracks:{album_id}", pickle.dumps(tracks))
         if (index > -1):
-            self.r.set("nr-index:"+str(index), album_id)
+            self.r.set(f"nr-index:{index}", album_id)
 
     def setAlbum(self, album, tracks, index=-1):
         album_id = album.uri.split(":")[-1]
@@ -169,9 +170,19 @@ class Datastore():
     def getSavedDevice(self, id):
         return self._getSavedItem("device:"+id)
 
-    def _getSavedItem(self, id):
-        pickled_device = self.r.get(id)
-        return pickle.loads(pickled_device)
+    def _getSavedItem(self, key):
+        # Assuming the key passed is an nr-uri key
+        album_id = key.decode('utf-8').split(':')[-1]
+        
+        # Fetch the full album object
+        pickled_album = self.r.get(f"nr-uri:{album_id}")
+        album_obj = pickle.loads(pickled_album)
+        
+        # Fetch the track data
+        pickled_tracks = self.r.get(f"nr-tracks:{album_id}")
+        tracks_obj = pickle.loads(pickled_tracks)
+        
+        return {'album': album_obj, 'tracks': tracks_obj}
 
     def getAllSavedDevices(self):
         return list(map(lambda idx: self._getSavedItem(idx), self.r.keys("device:*")))

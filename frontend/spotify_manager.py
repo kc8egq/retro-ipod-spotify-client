@@ -200,6 +200,17 @@ DATASTORE = AppDatastore()
 auth_manager = SpotifyPKCE(scope=scope, cache_handler=TOKEN_CACHE)
 sp = spotipy.Spotify(auth_manager=auth_manager)
 
+# try:
+#     devices = sp.devices()
+#     logger.info("Available devices:")
+#     if devices['devices']:
+#         for device in devices['devices']:
+#             logger.info(f"- Name: {device['name']}, Type: {device['type']}, ID: {device['id']}")
+#     else:
+#         logger.info("No devices found. Make sure a device with Spotify is active.")
+# except Exception as e:
+#     logger.info(f"An error occurred: {e}")
+
 pageSize = 50
 has_internet = False
 
@@ -328,6 +339,8 @@ def get_album_tracks(id):
         track = item['track']
         tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
     return tracks
+
+logger.info("Refreshing Devices")
 
 def refresh_devices():
 
