@@ -3,6 +3,8 @@ import re as re
 from functools import lru_cache 
 import logging
 import os
+from spotify_manager import UserDevice
+
 
 logger = logging.getLogger(__name__)
 
@@ -359,6 +361,80 @@ class PlaylistsPage(MenuPage):
     def page_at(self, index):
         return SinglePlaylistPage(self.playlists[index], self)
 
+class SettingsPage(MenuPage):
+    def __init__(self, previous_page):
+        # Call the parent constructor
+        super().__init__("Settings", previous_page, has_sub_page=True)
+        self.logger = logging.getLogger(__name__)
+
+        # Create mock data for devices
+        self.mock_devices = [
+            UserDevice("device-id-1", "Living Room Speaker", True),
+            UserDevice("device-id-2", "Kitchen Echo", False),
+            UserDevice("device-id-3", "Bedroom Sonos", True)
+        ]
+
+        # Define the menu items that will be displayed on the Settings page
+        self.menu_items = ["Devices"]
+        
+    def get_content(self):
+        # This method provides the top-level menu items for the Settings page
+        return self.menu_items
+        
+    def page_at(self, index):
+        self.logger.info(f"Settings.page_at({index}) called.")
+        if index == 0:  # The "Devices" menu item is at index 0
+            self.logger.info("Creating DevicesPage.")
+            # Pass the list of mock devices to the new DevicesPage
+            return DevicesPage(self.mock_devices, self)
+        else:
+            self.logger.error(f"IndexError: Invalid index {index} for settings menu.")
+            return ErrorPage("Setting not found", self)
+
+class DevicesPage(MenuPage):
+    def __init__(self, device_list, previous_page):
+        # Call parent constructor correctly
+        super().__init__("Devices", previous_page, has_sub_page=True)
+        self.device_list = device_list
+        self.menu_items = [device.name for device in self.device_list]
+
+    def get_content(self):
+        # This page displays its own simple menu items
+        return self.menu_items
+    
+    def page_at(self, index):
+        self.logger.info(f"Devices.page_at({index}) called.")
+        try:
+            device = self.device_list[index]
+            self.logger.info(f"Creating DeviceDetailsPage for device '{device.name}'.")
+            # Pass the individual device object to the DeviceDetailsPage constructor
+            return DeviceDetailsPage(device, self)
+        except IndexError:
+            self.logger.error(f"IndexError: Invalid index {index} for device list.")
+            return ErrorPage("Device not found", self)
+
+
+class DeviceDetailsPage(MenuPage):     
+    def __init__(self, device_data, previous_page):
+        # Call parent constructor correctly, using the specific device's name
+        super().__init__(device_data.name, previous_page, has_sub_page=False)
+        self.logger = logging.getLogger(__name__)
+
+        # Store the individual device data
+        self.device_data = device_data
+
+        # Build the menu items dynamically based on the device's state
+        status = "Connected" if self.device_data.is_active else "Disconnected"
+        self.menu_items = [f"Status: {status}", f"ID: {self.device_data.id}"]
+
+    def get_content(self):
+        # This page displays its own simple menu items
+        return self.menu_items
+    
+    def nav_select(self):
+        # For this page, "selecting" an item just stays on the same page
+        return self
+    
 class AlbumsPage(MenuPage):
     def __init__(self, previous_page):
         super().__init__("Albums", previous_page, has_sub_page=True)
@@ -468,20 +544,39 @@ class NewReleasesPage(MenuPage):
 class ArtistsPage(MenuPage):
     def __init__(self, previous_page):
         super().__init__("Artists", previous_page, has_sub_page=True)
+        self.logger = logging.getLogger(__name__)
+        self.title = "Artists"
+
+    def get_content(self):
+        """Returns the list of artist names for display in the menu."""
+        # This will fetch all artists from your data store
+        return [artist.name for artist in spotify_manager.DATASTORE.getArtists()]
 
     def total_size(self):
         return spotify_manager.DATASTORE.getArtistCount()
 
     def page_at(self, index):
-        # play track
-        artist = spotify_manager.DATASTORE.getArtist(index)
-        command = NowPlayingCommand(lambda: spotify_manager.play_artist(artist.uri))
-        return NowPlayingPage(self, artist.name, command)
-    
+        """Navigates to the SingleArtistPage for the selected artist."""
+        try:
+            # Get the full artist object
+            artist = spotify_manager.DATASTORE.getArtist(index)
+            self.logger.info(f"Navigating to SingleArtistPage for artist '{artist.name}'.")
+            # Return the SingleArtistPage, passing the artist name and the previous page
+            return SingleArtistPage(artist.name, self)
+        except IndexError:
+            self.logger.error(f"IndexError: Invalid index {index} for artist list.")
+            return ErrorPage("Artist not found", self)
+
+
 class SingleArtistPage(MenuPage):
     def __init__(self, artistName, previous_page):
         super().__init__(artistName, previous_page, has_sub_page=True)
-
+    
+    def get_content(self):
+        # Example implementation: display static menu items
+        # Replace this with logic to get the artist's albums or info
+        return ["Top Tracks", "Albums", "Related Artists"]
+    
 class SinglePlaylistPage(MenuPage):
     def __init__(self, playlist, previous_page):
         # Extract the UserPlaylist object from the dictionary
@@ -585,29 +680,38 @@ class PlaceHolderPage(MenuPage):
 class RootPage(MenuPage):
     def __init__(self, previous_page):
         super().__init__("sPot", previous_page, has_sub_page=True)
-        # Instantiate the logger object for this class
         self.logger = logging.getLogger(self.__class__.__name__) 
         
         self.pages = [
             ArtistsPage(self),
-            AlbumsPage(self),
-            NewReleasesPage(self),
-            PlaylistsPage(self),
-            ShowsPage(self),
-            SearchPage(self),
-            NowPlayingPage(self, "Now Playing", NowPlayingCommand())
+            #AlbumsPage(self),
+            #NewReleasesPage(self),
+            #PlaylistsPage(self),
+            #ShowsPage(self),
+            #SearchPage(self),
+            #SettingsPage(self),            
+            #NowPlayingPage(self, "Now Playing", NowPlayingCommand())
         ]
+
         self.logger.info(f"Main menu created with {len(self.pages)} items.")
         for page in self.pages:
-            self.logger.info(f"  - Page added: {page.header}")
+            # Change 'header' to 'title'
+            self.logger.info(f"  - Page added: {page.title}")
 
         self.index = 0
         self.page_start = 0
+
+    def get_content(self):
+        pages = self.get_pages()
+        # Ensure this method returns titles for the menu
+        return [page.title for page in pages]
     
     def get_pages(self):
-        if (not spotify_manager.DATASTORE.now_playing):
-            return self.pages[0:-1]
-        return self.pages
+        pages_list = self.pages
+        # If there is no song playing, check if there's more than one page before slicing
+        if not spotify_manager.DATASTORE.now_playing and len(pages_list) > 1:
+            return pages_list[:-1]
+        return pages_list
     
     def total_size(self):
         return len(self.get_pages())
@@ -616,9 +720,16 @@ class RootPage(MenuPage):
         pages = self.get_pages()
         if 0 <= index < len(pages):
             selected_page = pages[index]
-            # Now that self.logger exists, this line will no longer crash
-            self.logger.info(f"Accessing page at index {index}: {selected_page.header}")
+            # Change 'header' to 'title'
+            self.logger.info(f"Accessing page at index {index}: {selected_page.title}")
             return selected_page
         else:
             self.logger.warning(f"Invalid page index requested: {index}")
             return None
+        
+    def nav_select(self):
+        pages = self.get_pages()
+        index = self.index
+        if 0 <= index < len(pages):
+            return pages[index]
+        return self # Stay on the same page if index is out of bounds

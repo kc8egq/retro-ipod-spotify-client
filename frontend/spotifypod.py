@@ -38,6 +38,9 @@ from sys import platform
 import subprocess
 from pathlib import Path   
 import time
+# import pygame_menu
+# import pygame
+
 
 LARGEFONT =("ChicagoFLF", 90) 
 MED_FONT =("ChicagoFLF", 70) 
@@ -286,6 +289,104 @@ class Marquee(tk.Canvas):
         else:
             self.move("text", -2, 0)
         self.after_id = self.after(int(1000/self.fps), self.redraw)
+
+# class MenuFrame(tk.Frame):
+#     def __init__(self, parent, controller, header_text):
+#         tk.Frame.__init__(self, parent)
+#         self.controller = controller
+#         self.configure(bg=SPOT_BLACK)
+
+#         # Header setup
+#         header_container = tk.Canvas(self, bg=SPOT_BLACK, highlightthickness=0, relief='ridge')
+#         header_container.grid(sticky='we')
+#         self.header_label = tk.Label(header_container, text=header_text, font=LARGEFONT, background=SPOT_BLACK, foreground=SPOT_GREEN)
+#         self.header_label.grid(sticky='we', column=1, row=0, padx=(0, 10))
+#         header_container.grid_columnconfigure(1, weight=1)
+#         self.grid_columnconfigure(0, weight=1)
+
+#         # Divider
+#         divider = tk.Canvas(self)
+#         divider.configure(bg=SPOT_GREEN, height=DIVIDER_HEIGHT, bd=0, highlightthickness=0, relief='ridge')
+#         divider.grid(row=1, column=0, sticky="we", pady=10, padx=(10, 30))
+
+#         # Content frame for menu items
+#         self.contentFrame = tk.Canvas(self, bg=SPOT_BLACK, highlightthickness=0, relief='ridge')
+#         self.contentFrame.grid(row=2, column=0, sticky="nswe")
+#         self.grid_rowconfigure(2, weight=1)
+
+#         self.listFrame = tk.Canvas(self.contentFrame, bg=SPOT_BLACK, bd=0, highlightthickness=0)
+#         self.listFrame.grid(row=0, column=0, sticky="nsew")
+#         self.contentFrame.grid_rowconfigure(0, weight=1)
+#         self.contentFrame.grid_columnconfigure(0, weight=1)
+
+#         self.listItems = []
+#         self.arrows = []
+#         for x in range(6):
+#             item = tk.Label(self.listFrame, text="", justify=tk.LEFT, anchor="w", font=LARGEFONT, background=SPOT_BLACK, foreground=SPOT_GREEN, padx=(30 * SCALE))
+#             imgLabel = tk.Label(self.listFrame, background=SPOT_BLACK)
+#             imgLabel.grid(row=x, column=1, sticky="nsw", padx=(0, 30))
+#             item.grid(row=x, column=0, sticky="ew", padx=(10, 0))
+#             self.listItems.append(item)
+#             self.arrows.append(imgLabel)
+#         self.listFrame.grid_columnconfigure(0, weight=1)
+
+#         # Scrollbar (if needed)
+#         self.scrollFrame = tk.Canvas(self.contentFrame, bg=SPOT_BLACK, width=int(50 * SCALE), bd=0, highlightthickness=4, highlightbackground=SPOT_GREEN)
+#         self.scrollBar = tk.Canvas(self.scrollFrame, bg=SPOT_GREEN, highlightthickness=0, width=int(20 * SCALE))
+#         self.scrollBar.place(in_=self.scrollFrame, relx=.5, y=int(10 * SCALE), anchor="n", relwidth=.6, relheight=.9)
+
+#     def set_list_item(self, index, text, line_type=LINE_NORMAL, show_arrow=False):
+#         bgColor = SPOT_GREEN if line_type == LINE_HIGHLIGHT else SPOT_BLACK
+#         txtColor = SPOT_BLACK if line_type == LINE_HIGHLIGHT else \
+#             (SPOT_GREEN if line_type == LINE_NORMAL else SPOT_WHITE)
+#         truncd_text = text if len(text) < 17 else text[0:15] + "..."
+#         self.listItems[index].configure(background=bgColor, foreground=txtColor, text=truncd_text)
+#         arrow = self.arrows[index]
+#         arrow.grid(row=index, column=1, sticky="nsw", padx = (0, 30))
+#         arrowImg = self.empty_arrow_image if not show_arrow else \
+#             (self.black_arrow_image if line_type == LINE_HIGHLIGHT else self.green_arrow_image)
+#         arrow.configure(background=bgColor, image=arrowImg)
+#         arrow.image = arrowImg
+
+# class SettingsFrame(MenuFrame):
+#     def __init__(self, parent, controller):
+#         super().__init__(parent, controller, "Settings")
+
+#     def update_page(self, now_playing, has_wifi, items, selection):
+#         self.set_header("Settings", now_playing, has_wifi)
+#         # Use items from the view model
+#         page_items = items[selection : selection + MENU_PAGE_SIZE]
+        
+#         for i in range(MENU_PAGE_SIZE):
+#             item_text = page_items[i] if i < len(page_items) else ""
+#             line_type = LINE_NORMAL
+#             show_arrow = False
+            
+#             if i == selection and i < len(page_items):
+#                 line_type = LINE_HIGHLIGHT
+            
+#             if item_text == "Devices":
+#                 show_arrow = True
+
+#             self.set_list_item(i, item_text, line_type, show_arrow)
+
+# class DevicesFrame(MenuFrame):
+#     def __init__(self, parent, controller):
+#         super().__init__(parent, controller, "Devices")
+
+#     def update_page(self, now_playing, has_wifi, items, selection):
+#         self.set_header("Devices", now_playing, has_wifi)
+#         # Assuming the view model provides a list of strings
+#         page_items = items[selection : selection + MENU_PAGE_SIZE]
+        
+#         for i in range(MENU_PAGE_SIZE):
+#             item_text = page_items[i] if i < len(page_items) else ""
+#             line_type = LINE_NORMAL
+#             if i == selection and i < len(page_items):
+#                 line_type = LINE_HIGHLIGHT
+            
+#             self.set_list_item(i, item_text, line_type)
+
    
 class SearchFrame(tk.Frame): 
     def __init__(self, parent, controller):  
@@ -452,7 +553,6 @@ class StartPage(tk.Frame):
             self.arrows.append(imgLabel)
         listFrame.grid_columnconfigure(0, weight=1)
         # listFrame.grid_columnconfigure(1, weight=1)
-    
 
     def show_scroll(self, index, total_count):
         scroll_bar_y_rel_size = max(0.9 - (total_count - MENU_PAGE_SIZE) * 0.06, 0.03)
@@ -490,59 +590,24 @@ class StartPage(tk.Frame):
         arrow.configure(background=bgColor, image=arrowImg)
         arrow.image = arrowImg
 
-def processInput(app, input):
-    global wheel_position, last_button, last_interaction
-    position = input[2]
-    button = input[0]
-    button_state = input[1]
-    if button == 29 and button_state == 0:
-        wheel_position = -1
-    elif wheel_position == -1:
-        wheel_position = position
-    elif position % 2 != 0:
-        pass
-    elif wheel_position <=1 and position > 44:
-        onDownPressed()
-        wheel_position = position
-    elif wheel_position >=44 and position < 1:
-        onUpPressed()
-        wheel_position = position
-    elif abs(wheel_position - position) > 6:
-        wheel_position = -1
-    elif wheel_position > position:
-        onDownPressed()
-        wheel_position = position
-    elif wheel_position < position:
-        onUpPressed()
-        wheel_position = position
-    
-    if button_state == 0:
-        last_button = -1
-    elif button == last_button:
-        pass
-    elif button == 7:
-        onSelectPressed()
-        last_button = button
-    elif button == 11:
-        onBackPressed()
-        last_button = button
-    elif button == 10:
-        onPlayPressed()
-        last_button = button
-    elif button == 8:
-        onNextPressed()
-        last_button = button
-    elif button == 9:
-        onPrevPressed()
-        last_button = button
-    
-    now = time.time()
-    if (now - last_interaction > SCREEN_TIMEOUT_SECONDS):
-        logger.info("waking")
-        screen_wake()
-    last_interaction = now
+def processInput(app, data):
+    global page  # Declare global to allow modification of the page variable
+    logger.info(f"Received input: {data}")
 
-    # app.frames[StartPage].set_list_item(0, "Test") 
+    if data == b'select':
+        new_page = page.nav_select()
+        if new_page:
+            logger.info(f"Navigating from {page.title} to {new_page.title}")
+            return new_page  # Return the new page object
+    
+    # Add logic for other inputs, like back/menu button
+    elif data == b'menu':
+        if page.previous_page:
+            logger.info(f"Going back to {page.previous_page.title}")
+            return page.previous_page
+    
+    # If no navigation occurred, return the current page
+    return page
 
 def onKeyPress(event):
     c = event.keycode
@@ -614,7 +679,10 @@ def onSelectPressed():
     if (not page.has_sub_page):
         return
     page.render().unsubscribe()
-    page = page.nav_select()
+    # Capture the new page returned by nav_select()
+    new_page = page.nav_select()
+    if new_page:
+        page = new_page # Update the global page variable
     render(app, page.render())
 
 def onBackPressed():
@@ -622,7 +690,7 @@ def onBackPressed():
     previous_page = page.nav_back()
     if (previous_page):
         page.render().unsubscribe()
-        page = previous_page
+        page = previous_page # Update the global page variable
         render(app, page.render())
     
 def onNextPressed():
@@ -636,14 +704,15 @@ def onPrevPressed():
     render(app, page.render())
 
 def onUpPressed():
-    global page, app
-    page.nav_up()
-    render(app, page.render())
+    global page
+    page.index = (page.index - 1) % page.total_size()
+    # No need to change the page, just update the rendered output
+    logger.info(f"Selected index updated to {page.index} on page {page.title}")
 
 def onDownPressed():
-    global page, app
-    page.nav_down()
-    render(app, page.render())
+    global page
+    page.index = (page.index + 1) % page.total_size()
+    logger.info(f"Selected index updated to {page.index} on page {page.title}")
    
 # Driver Code 
 page = RootPage(None)
@@ -664,7 +733,11 @@ def app_main_loop():
         read_sockets = select(socket_list, [], [], 0)[0]
         for socket in read_sockets:
             data = socket.recv(128)
-            processInput(app, data)
+            # Capture the return value from processInput
+            new_page = processInput(app, data)
+            if new_page:
+                page = new_page  # Update the global page variable
+        
         loop_count += 1
         if (loop_count >= 300):
             if (time.time() - last_interaction > SCREEN_TIMEOUT_SECONDS and screen_on):

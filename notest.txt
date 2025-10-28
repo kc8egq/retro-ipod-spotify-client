@@ -8,3 +8,13 @@ Original code: token = self.auth_manager.get_access_token(as_dict=False)
 Updated code: token = self.auth_manager.get_access_token()
 
 ./env/lib/python3.11/site-packages/spotipy/client.py
+
+
+spotify:playlist:2swLuoKD9pVqtnUNQva6ur
+
+
+Update your code. Replace the old, inaccessible playlist URI (spotify:playlist:37i9dQZF1DXd6tJtr4qeot) with spotify:playlist:2swLuoKD9pVqtnUNQva6ur. How do I do that? In reddis
+
+
+2025-10-26 16:53:48,122 - spotipy.oauth2 - INFO - User authentication requires interaction with your web browser. Once you enter your credentials and give authorization, you will be redirected to a url.  Paste that url you were directed to to complete the authorization.
+2025-10-26 16:53:48,151 - spotipy.oauth2 - INFO - Opened https://accounts.spotify.com/authorize?client_id=584ba04bf2104c1b85727f4a59dadbe3&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A9090%2Fcallback&code_challenge_method=S256&code_challenge=vA-QSV_0mTHBCkItFFB9s5owiy5NyikpVBJmAqWq30M&scope=app-remote-control+playlist-modify-private+playlist-modify-public+playlist-read-collaborative+playlist-read-private+streaming+user-follow-read+user-library-modify+user-library-read+user-modify-playback-state+user-read-currently-playing+user-read-playback-state in your browser

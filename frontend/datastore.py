@@ -163,12 +163,22 @@ class Datastore():
         pickled_pl = self.r.get("track:"+str(index))
         return pickle.loads(pickled_pl)
 
-    def setUserDevice(self, device):
-        print("device:"+ str(device.id))
-        self.r.set("device:"+ str(device.id), pickle.dumps(device))
 
-    def getSavedDevice(self, id):
-        return self._getSavedItem("device:"+id)
+    def getAllUserDevices(self):
+        # Scan for all keys matching the 'device:*' pattern
+        device_keys = self.r.keys("device:*")
+        devices = []
+        for key in device_keys:
+            value = self.r.get(key)
+            if value:
+                devices.append(pickle.loads(value))
+        return devices
+    
+    def clearDevices(self):
+        # Delete all keys matching the 'device:*' pattern
+        for key in self.r.keys("device:*"):
+            self.r.delete(key)
+        self.logger.info("All devices cleared from Redis.")
 
     def _getSavedItem(self, key):
         # Assuming the key passed is an nr-uri key
@@ -183,9 +193,6 @@ class Datastore():
         tracks_obj = pickle.loads(pickled_tracks)
         
         return {'album': album_obj, 'tracks': tracks_obj}
-
-    def getAllSavedDevices(self):
-        return list(map(lambda idx: self._getSavedItem(idx), self.r.keys("device:*")))
 
     def getAllSavedPlaylists(self):
         playlist_keys = self.r.keys("playlist-index:*")
@@ -249,11 +256,5 @@ class Datastore():
             artists_data.append(artist_obj)
         return artists_data
     
-    def clearDevices(self):
-        devices = self.r.keys("device:*")
-        if (len(devices) == 0):
-            return
-        self.r.delete(*devices)
-
     def clear(self):
         self.r.flushdb()

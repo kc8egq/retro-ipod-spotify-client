@@ -200,16 +200,23 @@ DATASTORE = AppDatastore()
 auth_manager = SpotifyPKCE(scope=scope, cache_handler=TOKEN_CACHE)
 sp = spotipy.Spotify(auth_manager=auth_manager)
 
-# try:
-#     devices = sp.devices()
-#     logger.info("Available devices:")
-#     if devices['devices']:
-#         for device in devices['devices']:
-#             logger.info(f"- Name: {device['name']}, Type: {device['type']}, ID: {device['id']}")
-#     else:
-#         logger.info("No devices found. Make sure a device with Spotify is active.")
-# except Exception as e:
-#     logger.info(f"An error occurred: {e}")
+def getDevices():
+    try:
+        devices = sp.devices()
+        
+        # The result is a dictionary with a 'devices' key
+        if 'devices' in devices:
+            for device in devices['devices']:
+                logger.info(f"Device ID: {device['id']}")
+                logger.info(f"Device Name: {device['name']}")
+                logger.info(f"Device Type: {device['type']}")
+                logger.info(f"Is Active: {device['is_active']}")
+                logger.info("-" * 20)
+        else:
+            logger.info("Could not retrieve devices. Check your authorization and scopes.")
+
+    except spotipy.exceptions.SpotifyException as e:
+        logger.info(f"An error occurred: {e}")
 
 pageSize = 50
 has_internet = False
@@ -343,15 +350,23 @@ def get_album_tracks(id):
 logger.info("Refreshing Devices")
 
 def refresh_devices():
-
-
     results = sp.devices()
-    DATASTORE.clearDevices()
+    _redis_datastore.clearDevices()
     for _, item in enumerate(results['devices']):
-        if "Spotifypod" in item['name']:
-            logger.info(item['name'])
-            device = UserDevice(item['id'], item['name'], item['is_active'])
-            DATASTORE.setUserDevice(device)
+        logger.info(f"A Device with Id: {item['id']} Item: {item['name']} Active: {item['is_active']}")
+        device = UserDevice(item['id'], item['name'], item['is_active'])
+        _redis_datastore.setUserDevice(device)
+    logger.info("Successfully refreshed and cached all devices.")
+
+def get_devices_from_cache():
+    """Retrieves all UserDevice objects from the Redis cache."""
+    devices = _redis_datastore.getAllUserDevices()
+    if not devices:
+        logger.info("No devices found in cache. Refreshing from Spotify API...")
+        refresh_devices()
+        devices = _redis_datastore.getAllUserDevices()
+        
+    return devices
 
 def parse_album(album):
     artist = album['artists'][0]['name']
