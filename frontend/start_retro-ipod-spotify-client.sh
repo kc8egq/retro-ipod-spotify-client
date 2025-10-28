@@ -6,14 +6,14 @@ echo "Script started at $(date)"
 export SPOTIPY_CLIENT_ID=''
 export SPOTIPY_CLIENT_SECRET=''
 export SPOTIPY_REDIRECT_URI='http://127.0.0.1:9090/callback'
-CLIENT_PATH="/home/kennethsebastian/retro-ipod-spotify-client"
-
+#CLIENT_PATH="/home/kennethsebastian/retro-ipod-spotify-client"
+CLIENT_PATH="/Users/kennethsebastian/Documents/workspace/retro-ipod-spotify-client"
 # Change to the frontend directory
 cd $CLIENT_PATH/frontend/
 
 echo "Activating virtual environment..."
-source /home/kennethsebastian/env/bin/activate
-
+#source /home/kennethsebastian/env/bin/activate
+source /Users/kennethsebastian/venv/bin/activate 
 echo "Test clickwheel"
 $CLIENT_PATH/clickwheel/click &
 echo "End test"
