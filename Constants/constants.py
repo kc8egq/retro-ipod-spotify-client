@@ -1,0 +1,46 @@
+LARGEFONT =("ChicagoFLF", 90) 
+MED_FONT =("ChicagoFLF", 70) 
+SCALE = 1
+SPOT_GREEN = "#1DB954"
+SPOT_BLACK = "#191414"
+SPOT_WHITE = "#FFFFFF"
+DIVIDER_HEIGHT = 3
+MENU_PAGE_SIZE = 6
+LINE_NORMAL = 0
+LINE_HIGHLIGHT = 1
+
+# Screen render types
+MENU_RENDER_TYPE = 0
+NOW_PLAYING_RENDER = 1
+SEARCH_RENDER = 2
+# Menu line item types
+LINE_NORMAL = 0
+LINE_HIGHLIGHT = 1
+LINE_TITLE = 2
+
+#look into how to use these
+MAX_LOG_SIZE_MB = 10
+API_TIMEOUT_SECONDS = 30
+
+UDP_IP = '127.0.0.1'
+UDP_PORT = 9090
+
+LOG_LEVEL = 'DEBUG'
+REDIS_HOST = '127.0.0.1'
+REDIS_PORT = 6379
+LOG_DIR = '/tmp/'
+
+SPOTIFY_SCOPE = (
+    "user-follow-read,"
+    "user-library-read,"
+    "user-library-modify,"
+    "user-modify-playback-state,"
+    "user-read-playback-state,"
+    "user-read-currently-playing,"
+    "app-remote-control,"
+    "playlist-read-private,"
+    "playlist-read-collaborative,"
+    "playlist-modify-public,"
+    "playlist-modify-private,"
+    "streaming"
+)

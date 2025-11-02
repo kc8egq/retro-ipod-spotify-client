@@ -1,3 +1,6 @@
 frontend/start_retro-ipod-spotify-client.shBK
 frontend/token_cache.json
 frontend/__pycache__
+.env
+**/__pycache__/
+.venv

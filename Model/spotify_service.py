@@ -1,0 +1,274 @@
+# spotify_service.py
+import logging
+import json
+import os
+import spotipy
+from spotipy.cache_handler import CacheHandler
+from spotipy.oauth2 import SpotifyPKCE
+
+# Import domain objects and the DATASTORE instance
+from Model.domain_objects import * 
+from Model.app_datastore import DATASTORE 
+
+logger = logging.getLogger(__name__)
+
+# Note: FileCacheHandler class definition needs to be here or imported 
+# if it's used to instantiate TOKEN_CACHE elsewhere.
+class FileCacheHandler(CacheHandler):
+    # ... (definition as before) ...
+    def __init__(self, filename="token_cache.json"):
+        self.filename = filename
+
+    def get_cached_token(self):
+        try:
+            with open(self.filename, 'r') as f:
+                return json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError):
+            return None
+
+    def save_token_to_cache(self, token_info):
+        with open(self.filename, 'w') as f:
+            json.dump(token_info, f)
+
+class SpotifyService:
+    def __init__(self, spotify_client):
+        self.sp = spotify_client
+        self.PAGE_SIZE = 50
+        self.has_internet = False
+        # Assuming _redis_datastore access will be via DATASTORE or needs to be passed in
+        # We will use DATASTORE where needed.
+
+        logger.info("SpotifyService initialized.")
+
+    def check_internet(self, request):
+        try:
+            result = request()
+            self.has_internet = True
+        except Exception as _:
+            logger.info("no ints")
+            result = None
+            self.has_internet = False
+        return result
+
+    def get_playlist(self, id):
+        try:
+            results = self.sp.playlist(id)
+        except spotipy.exceptions.SpotifyException as e:
+            logger.error(f"Failed to fetch playlist {id} due to SpotifyException: {e}")
+            return None, []
+
+        if results is None:
+            logger.warning(f"Spotify API returned None for playlist {id}.")
+            return None, []
+            
+        tracks = []
+        for _, item in enumerate(results['tracks']['items']):
+            track = item['track']
+            tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))    
+        return (UserPlaylist(results['name'], 0, results['uri'], len(tracks)), tracks)
+
+    def parse_show(self, show_data):
+        if show_data is None:
+            logger.warning("parse_show received a None object. Returning defaults.")
+            return None, []
+
+        publisher = show_data.get('publisher')
+        show_id = show_data.get('id')
+        show_name = show_data.get('name')
+        show_uri = show_data.get('uri')
+
+        if show_id is None:
+            logger.warning(f"Malformed show data received: {show_data}. Missing 'id'.")
+            return None, []
+
+        episodes = []
+        if 'episodes' in show_data and 'items' in show_data['episodes']:
+            for _, episode in enumerate(show_data['episodes']['items']):
+                episodes.append(UserEpisode(
+                    episode.get('name'),
+                    publisher,
+                    show_name,
+                    episode.get('uri')
+                ))
+        else:
+            logger.info(f"Episodes not found in show data for {show_name}. Fetching separately.")
+            # Use self.get_show_episodes_from_id as it is now a method
+            _, episodes = self.get_show_episodes_from_id(show_id) 
+        
+        user_show = UserShow(show_name, publisher, len(episodes), show_uri)
+        return user_show, episodes
+
+    def get_show_episodes_from_id(self, show_id):
+        try:
+            results = self.sp.show_episodes(show_id)
+            if not results or not results.get('items'):
+                logger.warning(f"Spotify API returned no episodes for show ID: {show_id}")
+                return None, []
+
+            episodes = []
+
+            for item in results.get('items', []):
+                if item and isinstance(item, dict) and 'name' in item:
+                    episodes.append(UserEpisode(item.get('name'), 'unknown', 'unknown', item.get('uri')))
+                else:
+                    logger.warning(f"Skipping malformed episode item for show {show_id}: {item}")
+            return results, episodes
+        except spotipy.exceptions.SpotifyException as e:
+            logger.error(f"Failed to get episodes for show {show_id} due to API error: {e}", exc_info=True)
+            return None, []
+
+    def get_show(self, show_id):
+        try:
+            show_data = self.sp.show(show_id)
+            if not show_data:
+                return None, []
+            
+            # Use self.get_show_episodes_from_id as it is now a method
+            _, episodes = self.get_show_episodes_from_id(show_id)
+            
+            user_show = UserShow(show_data.get('name'), show_data.get('publisher'), len(episodes), show_data.get('uri'))
+            return user_show, episodes
+        except spotipy.exceptions.SpotifyException as e:
+            logger.error(f"Failed to get show {show_id} due to API error: {e}", exc_info=True)
+            return None, []
+
+    def get_album(self, id):
+        results = self.sp.album(id)
+        album = results['name']
+        artist = results['artists'][0]['name']
+        tracks = []
+        for _, item in enumerate(results['tracks']['items']):
+            tracks.append(UserTrack(item['name'], artist, album, item['uri']))
+        return (UserAlbum(results['name'], artist, len(tracks), results['uri']), tracks)
+
+    def get_playlist_tracks(self, id):
+        tracks = []
+        results = self.sp.playlist_tracks(id, limit=self.PAGE_SIZE)
+        while(results['next']):
+            for _, item in enumerate(results['items']):
+                track = item['track']
+                tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+            results = self.sp.next(results)
+        for _, item in enumerate(results['items']):
+            track = item['track']
+            tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+        return tracks
+
+    def get_album_tracks(self, id):
+        tracks = []
+        results = self.sp.playlist_tracks(id, limit=self.PAGE_SIZE)
+        while(results['next']):
+            for _, item in enumerate(results['items']):
+                track = item['track']
+                tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+            results = self.sp.next(results)
+        for _, item in enumerate(results['items']):
+            track = item['track']
+            tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+        return tracks
+
+    def refresh_devices(self):
+        logger.info("Refreshing Devices")
+        results = self.sp.devices()
+        DATASTORE.clearDevices() # Access the imported DATASTORE singleton
+        for _, item in enumerate(results['devices']):
+            if "Spotifypod" in item['name']:
+                logger.info(item['name'])
+                device = UserDevice(item['id'], item['name'], item['is_active'])
+                DATASTORE.setUserDevice(device) # Access the imported DATASTORE singleton
+
+    def parse_album(self, album):
+        artist = album['artists'][0]['name']
+        tracks = []
+        if 'tracks' not in album :
+            return self.get_album(album['id']) # Use self.get_album
+        for _, track in enumerate(album['tracks']['items']):
+            tracks.append(UserTrack(track['name'], artist, album['name'], track['uri']))
+        return (UserAlbum(album['name'], artist, len(tracks), album['uri']), tracks)
+
+    def parse_show(self, show):
+        if show is None:
+            logger.warning("parse_show received a None object for 'show'. Returning defaults.")
+            return None, []
+
+        publisher = show.get('publisher', 'Unknown Publisher')
+        show_id = show.get('id')
+
+        if show_id is None:
+            logger.warning(f"Malformed show data received: {show}. Missing 'id'.")
+            return None, []
+
+        episodes = []
+        if 'episodes' in show and 'items' in show['episodes']:
+            for _, episode in enumerate(show['episodes']['items']):
+                episodes.append(UserEpisode(
+                    episode.get('name'),
+                    publisher,
+                    show.get('name'),
+                    episode.get('uri')
+                ))
+        else:
+            logger.info(f"Episodes not found in show data for {show.get('name')}. Fetching separately.")
+            _, episodes = self.get_show(show_id) # Use self.get_show
+
+        return (UserShow(show.get('name'), publisher, len(episodes), show.get('uri')), episodes)
+    
+    def refresh_data(self):
+        # We need access to the low-level Redis DAO, either via DATASTORE or a new self variable
+        # Assuming DATASTORE has a public access to the raw redis client 'r'
+        # Or better yet, move flushdb functionality into a method in AppDatastore
+        # For now, let's assume AppDatastore handles it.
+        # DATASTORE.clear() # This clears the in-memory lists, but maybe not the DB
+
+        # If you meant to flush the DB: 
+        # DATASTORE._redis_datastore.r.flushdb() # This assumes _redis_datastore is public/accessible
+
+        logger.info("Starting saved tracks refresh...")
+        logger.info("Fetching Saved Tracks")
+
+        try:
+            results = self.sp.current_user_saved_tracks(limit=self.PAGE_SIZE, offset=0)
+            offset = 0
+            
+            while results:
+                for idx, item in enumerate(results['items']):
+                    track = item.get('track')
+                    if track:
+                        total_index = idx + offset
+                        # Access redis via DATASTORE or a dedicated method
+                        # DATASTORE._redis_datastore.setSavedTrack(total_index, UserTrack(...))
+                        # Or better, define setSavedTrack in AppDatastore
+                        DATASTORE.setSavedTrack(total_index, UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+
+                offset += self.PAGE_SIZE
+                if results.get('next'):
+                    results = self.sp.next(results)
+                else:
+                    results = None
+
+        except spotipy.exceptions.SpotifyException as e:
+            logger.error(f"Error fetching saved tracks: {e}", exc_info=True)
+
+        # logger.info(f"Saved Tracks fetched: {_redis_datastore.getSavedTrackCount()}")
+
+        logger.info("Fetching Followed Artists ")
+        try:
+            offset = 0
+            results = self.sp.current_user_followed_artists(limit=self.PAGE_SIZE)
+            
+            while results:
+                for idx, item in enumerate(results['artists']['items']):
+                    total_index = idx + offset 
+                    # Use DATASTORE to set artist
+                    DATASTORE.setArtist(total_index, UserArtist(item['name'], item['uri']))
+                
+                offset += self.PAGE_SIZE
+                
+                if results.get('artists', {}).get('next'):
+                    results = self.sp.next(results['artists'])
+                else:
+                    results = None
+                    
+        except spotipy.exceptions.SpotifyException as e:
+            logger.error(f"Error fetching followed artists: {e}", exc_info=True)
+
