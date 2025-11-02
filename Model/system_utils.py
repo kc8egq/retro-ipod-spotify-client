@@ -6,11 +6,11 @@ import time
 logger = logging.getLogger(__name__)
 
 OS_TYPE = platform.system()
-# Key code definitions (move these constants here or keep in constants.py)
+
+UP_KEY_CODE, DOWN_KEY_CODE, LEFT_KEY_CODE, RIGHT_KEY_CODE, PREV_KEY_CODE, NEXT_KEY_CODE, PLAY_KEY_CODE = 8255233, 8320768, 8124162, 8189699, 2818092, 3080238, 3211296
+
 if OS_TYPE == "Darwin":
     UP_KEY_CODE, DOWN_KEY_CODE, LEFT_KEY_CODE, RIGHT_KEY_CODE, PREV_KEY_CODE, NEXT_KEY_CODE, PLAY_KEY_CODE = 2113992448, 2097215233, 2063660802, 2080438019, 855638143, 754974830, 587202672
-else:
-    UP_KEY_CODE, DOWN_KEY_CODE, LEFT_KEY_CODE, RIGHT_KEY_CODE, PREV_KEY_CODE, NEXT_KEY_CODE, PLAY_KEY_CODE = 111, 116, 113, 114, 0, 0, 0
     
 # Global state for screen status (can be managed here)
 screen_on = True
@@ -28,5 +28,18 @@ def screen_wake():
     global screen_on
     if not screen_on:
         logger.info("Waking the screen.")
-        # ... (subprocess calls for xset/xdotool) ...
-        screen_on = True
+        try:
+            # Wake the display by simulating a mouse move. Works for both.
+            # Using 'check=False' for the xset command prevents errors on Wayland.
+            subprocess.run(['xset', '-display', ':0', 'dpms', 'force', 'on'], check=False)
+            
+            # xdotool simulates user input, which reliably wakes a Wayland display.
+            subprocess.run(['xdotool', 'mousemove_relative', '1', '1'], check=True)
+            time.sleep(0.1)
+            subprocess.run(['xdotool', 'mousemove_relative', '-1', '-1'], check=True)
+            
+        except (subprocess.CalledProcessError, FileNotFoundError) as e:
+            logger.error(f"Error waking screen: {e}")
+            logger.error("xdotool not found. Mouse movement may not wake Wayland displays.")
+        
+        screen_on = True        

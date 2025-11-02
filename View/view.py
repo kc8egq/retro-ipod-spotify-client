@@ -343,7 +343,10 @@ class tkinterApp(tk.Tk, ISpotifyView):
         # --- FIX 3: Reference self.frames ---
         frame = self.frames[cont] 
         frame.tkraise()
-    
+        
+    def set_presenter(self, presenter):
+        """Sets the presenter instance for this view to communicate with."""
+        self.presenter = presenter
     # ... (Add the ISpotifyView interface methods and set_presenter method here) ...
     # def set_presenter(self, presenter):
     #     self.presenter = presenter

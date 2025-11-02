@@ -7,7 +7,9 @@ import time
 import json
 import os
 import logging
+from dotenv import load_dotenv
 
+callback_url = os.getenv("SPOTIPY_REDIRECT_URI")
 _redis_datastore = datastore.Datastore()
 
 logger = logging.getLogger(__name__)

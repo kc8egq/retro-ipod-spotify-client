@@ -10,7 +10,8 @@ class LineItem():
     def __init__(self, title = "", line_type = LINE_NORMAL, show_arrow = False):
         self.title = title
         self.line_type = line_type
-
+        self.show_arrow = show_arrow 
+        
 class Rendering():
     def __init__(self, type):
         self.type = type
