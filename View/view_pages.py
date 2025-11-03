@@ -391,29 +391,27 @@ class ArtistsPage(MenuPage):
 class AlbumsPage(MenuPage):
     def __init__(self, previous_page):
         super().__init__("Albums", previous_page, has_sub_page=True)
-        self.logger = logging.getLogger(__name__)
-
+        if DATASTORE.get_album_count() == 0:
+            self.has_sub_page = False 
+            
     def get_content(self):
-        self.logger.info("AlbumsPage.get_content called.")
+        logger.info("AlbumsPage.get_content called.")
         albums = DATASTORE.get_all_saved_albums()
-        self.logger.info(f"AlbumsPage.get_content returned {len(albums)} albums.")
+        logger.info(f"AlbumsPage.get_content returned {len(albums)} albums.")
         return albums
 
     def total_size(self):
-        # Add logging to check the total size
-        size = len(self.get_content())
-        self.logger.info(f"AlbumsPage.total_size() called, returning {size}")
-        return size
+        return DATASTORE.get_album_count()
         
     def page_at(self, index):
-        self.logger.info(f"AlbumsPage.page_at({index}) called.")
+        logger.info(f"AlbumsPage.page_at({index}) called.")
         try:
             album_data = self.get_content()[index]
             album_name = album_data['album'].name
-            self.logger.info(f"Creating SingleAlbumPage for album '{album_name}'.")
+            logger.info(f"Creating SingleAlbumPage for album '{album_name}'.")
             return SingleAlbumPage(album_data, self)
         except IndexError:
-            self.logger.error(f"IndexError: Invalid index {index} for albums list.")
+            logger.error(f"IndexError: Invalid index {index} for albums list.")
             return ErrorPage("Album not found", self)
 
 class NewReleasesPage(MenuPage):

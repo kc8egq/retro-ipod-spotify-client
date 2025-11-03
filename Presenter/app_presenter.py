@@ -214,7 +214,10 @@ class AppPresenter:
                 task_func=lambda: self.spotify_service.search(query), # Assuming spotify_service.search() exists
                 callback_func=search_callback
             )
-
+            
+            if (not self.current_page.has_sub_page): 
+                logger.info(f"Cannot navigate. Page '{self.current_page.header}' has no sub-page (no data?).")
+                return 
             # The Presenter handles the loading state update for the View
             self.current_page.live_render.loading = True
             self.render(self.current_page.render())

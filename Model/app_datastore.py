@@ -49,5 +49,7 @@ class AppDatastore:
     def get_playlist_tracks(self):
         return self._redis_datastore.get_playlist_tracks()
     
+    def get_album_count(self):
+        return self._redis_datastore.get_album_count()
 # Instantiate the DATASTORE once as a singleton
 DATASTORE = AppDatastore()
