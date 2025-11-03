@@ -10,7 +10,8 @@ from Model.system_utils import screen_wake
 from Constants.constants import MENU_PAGE_SIZE, MENU_RENDER_TYPE, NOW_PLAYING_RENDER, SEARCH_RENDER, UDP_IP, UDP_PORT
 logger = logging.getLogger(__name__)
 from View.view import SearchFrame, StartPage, NowPlayingFrame
-from View.view_pages import SearchResultsPage,RootPage
+from View.view_pages import SearchResultsPage,RootPage,SearchPage,NowPlayingPage
+from Model.system_utils import run_async_task
 
 class AppPresenter:
     def __init__(self, view: ISpotifyView, app_instance):
@@ -138,6 +139,10 @@ class AppPresenter:
     def update_search_view(self, query, active_char, loading, results=None):
         """Decides whether to update the SearchFrame or switch to SearchResultsPage."""
         search_page = self.app_instance.frames[SearchFrame]
+        search_frame_instance = self.app_instance.frames[SearchFrame]
+
+        search_frame_instance.update_search(query, active_char, loading)
+
         if (results is not None):
             self.current_page.render().unsubscribe()
             self.current_page = SearchResultsPage(self.current_page, results)
@@ -166,14 +171,22 @@ class AppPresenter:
         now_playing_render.subscribe(self.app_instance, self.update_now_playing_view)
 
     def render(self, render_object):
-        """Main rendering orchestrator."""
-        # Use self.app_instance consistently
-        if (render_object.type == MENU_RENDER_TYPE):
-            self.render_menu_view(render_object)
-        elif (render_object.type == NOW_PLAYING_RENDER):
-            self.render_now_playing_view(render_object)
-        elif (render_object.type == SEARCH_RENDER):
+        """Main rendering orchestrator: switches Tkinter frames."""
+        
+        # Check the type of the current page object to decide which frame to show
+        if isinstance(self.current_page, SearchPage):
+            self.app_instance.show_frame(SearchFrame) # <-- This switches the frame
+            # Update the specific SearchFrame widgets
             self.update_search_view(render_object.query, render_object.active_char, render_object.loading, render_object.results)
+        elif isinstance(self.current_page, NowPlayingPage):
+            self.app_instance.show_frame(NowPlayingFrame) # <-- This switches the frame
+            self.render_now_playing_view(render_object)
+        elif isinstance(self.current_page, RootPage): # Or any other menu page
+             self.app_instance.show_frame(StartPage) # <-- This switches the frame (your menu frame)
+             self.render_menu_view(render_object)
+        else:
+             logger.warning(f"Unknown page type encountered: {type(self.current_page)}")
+
 
     # --- Methods for Navigation/Page Logic ---
     # These replace the global on[Action]Pressed functions
@@ -183,9 +196,43 @@ class AppPresenter:
         self.render(self.current_page.render())
         
     def on_select_pressed(self):
+        # Check if we are currently on the SearchPage
+        if isinstance(self.current_page, SearchPage):
+            query = self.current_page.live_render.query
+            
+            # Use the Presenter's access to the Model/Service to execute the async task
+            logger.info(f"Presenter initiating async search for query: {query}")
+            
+            # Define a callback method that runs when the search is finished
+            def search_callback(results):
+                # This function needs to be able to access the main Tkinter thread
+                # This gets complicated, so we define the callback logic inside the presenter
+                self.handle_search_results(results)
+
+            # Use the utility function to run the actual search function in the background
+            run_async_task(
+                task_func=lambda: self.spotify_service.search(query), # Assuming spotify_service.search() exists
+                callback_func=search_callback
+            )
+
+            # The Presenter handles the loading state update for the View
+            self.current_page.live_render.loading = True
+            self.render(self.current_page.render())
+
+            return # Stop here, don't navigate yet
+
+        # If not on SearchPage, use the default navigation logic
         if (not self.current_page.has_sub_page): return
         self.current_page.render().unsubscribe()
         self.current_page = self.current_page.nav_select()
+        self.render(self.current_page.render())
+
+    # Add a method to handle results when the async task finishes
+    def handle_search_results(self, results):
+        self.current_page.live_render.loading = False
+        self.current_page.live_render.results = results
+        # Decide here whether to navigate to SearchResultsPage or stay on SearchPage
+        # ... (You have logic in update_search_view that handles this branch)
         self.render(self.current_page.render())
 
     def on_back_pressed(self):

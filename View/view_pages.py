@@ -5,7 +5,6 @@ from Constants.constants import MENU_PAGE_SIZE,LINE_NORMAL,LINE_HIGHLIGHT,NOW_PL
 import re as re
 from functools import lru_cache 
 from Model.app_state import SPOTIFY_SERVICE, DATASTORE 
-
 class LineItem():
     def __init__(self, title = "", line_type = LINE_NORMAL, show_arrow = False):
         self.title = title
@@ -140,7 +139,6 @@ class SearchPage():
         self.live_render.refresh()
 
     def nav_select(self):
-        SPOTIFY_SERVICE.run_async(lambda: self.run_search(self.live_render.query))
         return self
 
     def nav_back(self):
@@ -255,7 +253,7 @@ class SinglePlaylistPage(MenuPage):
 
     def get_tracks(self):
         if self.tracks is None:
-            self.tracks = DATASTORE.getPlaylistTracks(self.playlist.uri)
+            self.tracks = DATASTORE.get_playlist_tracks(self.playlist.uri)
         return self.tracks
 
     def total_size(self):
@@ -382,11 +380,11 @@ class ArtistsPage(MenuPage):
         super().__init__("Artists", previous_page, has_sub_page=True)
 
     def total_size(self):
-        return DATASTORE.getArtistCount()
+        return DATASTORE.get_artist_count()
 
     def page_at(self, index):
         # play track
-        artist = DATASTORE.getArtist(index)
+        artist = DATASTORE.get_artist(index)
         command = NowPlayingCommand(lambda: SPOTIFY_SERVICE.play_artist(artist.uri))
         return NowPlayingPage(self, artist.name, command)
 
@@ -397,7 +395,7 @@ class AlbumsPage(MenuPage):
 
     def get_content(self):
         self.logger.info("AlbumsPage.get_content called.")
-        albums = DATASTORE.getAllSavedAlbums()
+        albums = DATASTORE.get_all_saved_albums()
         self.logger.info(f"AlbumsPage.get_content returned {len(albums)} albums.")
         return albums
 
@@ -423,7 +421,7 @@ class NewReleasesPage(MenuPage):
         super().__init__("New Releases", previous_page, has_sub_page=True)
 
     def get_content(self):
-        return DATASTORE.getAllNewReleases()
+        return DATASTORE.get_all_new_releases()
 
     def page_at(self, index):
         # This is a placeholder. You'll need to implement
@@ -443,8 +441,8 @@ class PlaylistsPage(MenuPage):
     def get_title(self):
         return "Playlists"
 
-    def get_content(self):
-        return DATASTORE.getAllSavedPlaylists()
+    def get_content(self):        
+        return DATASTORE.get_all_saved_playlists()
 
     def get_idx(self, e): # function to get idx from UserPlaylist for sorting
         if type(e) == SPOTIFY_SERVICE.UserPlaylist: # self.playlists also contains albums as it seems and they don't have the idx value
@@ -469,7 +467,7 @@ class ShowsPage(MenuPage):
         return "Podcasts"
     
     def get_content(self):
-        return DATASTORE.getAllSavedShows()
+        return DATASTORE.get_all_saved_shows()
 
     def total_size(self):
         return self.num_shows
@@ -485,8 +483,8 @@ class RootPage(MenuPage):
         self.logger = logging.getLogger(self.__class__.__name__) 
         
         self.pages = [
-            ArtistsPage(self),
             AlbumsPage(self),
+            ArtistsPage(self),
             NewReleasesPage(self),
             PlaylistsPage(self),
             ShowsPage(self),
@@ -518,3 +516,15 @@ class RootPage(MenuPage):
         else:
             self.logger.warning(f"Invalid page index requested: {index}")
             return None
+
+    def nav_select(self):
+        # Assuming you determine which page is selected dynamically
+        selected_index = self.index # The current selected index in the menu (which is 5 for Search)
+        
+        if selected_index == 5: # Assuming 'Search' is always index 5
+             return SearchPage(self) # Returns a new SearchPage instance
+        elif selected_index == 0:
+             # return AlbumsPage(self)
+             pass
+        # ... (rest of the logic) ...
+        return self # Default fallback

@@ -2,6 +2,7 @@ import logging
 import subprocess
 import platform
 import time
+import threading
 
 logger = logging.getLogger(__name__)
 
@@ -42,4 +43,23 @@ def screen_wake():
             logger.error(f"Error waking screen: {e}")
             logger.error("xdotool not found. Mouse movement may not wake Wayland displays.")
         
-        screen_on = True        
+        screen_on = True
+
+def run_async_task(task_func, callback_func=None):
+    """Runs a task function in a separate thread."""
+    def run_and_callback():
+        try:
+            result = task_func()
+            if callback_func:
+                # In a real Tkinter app, you need to use app.after() 
+                # to run the callback on the main GUI thread.
+                # For now, a direct call is simpler:
+                callback_func(result) 
+        except Exception as e:
+            logger.error(f"Async task failed: {e}")
+            if callback_func:
+                callback_func(None)
+
+    thread = threading.Thread(target=run_and_callback)
+    thread.daemon = True # Allows program to exit even if thread is running
+    thread.start()

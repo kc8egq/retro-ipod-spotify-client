@@ -17,30 +17,37 @@ class AppDatastore:
         self.now_playing = None
         self.devices = []
 
+    def get_artist_count(self):
+        """Retrieves the count of saved artists from the Redis datastore."""
+        return self._redis_datastore.get_artist_count()
+    
     # All methods now reference self._redis_datastore instead of the global variable
-    def getAllSavedAlbums(self):
+    def get_all_saved_albums(self):
         logging.info("Retrieving all saved albums.")
-        return self._redis_datastore.getAllSavedAlbums()
+        return self._redis_datastore.get_all_saved_albums()
     
     # ... (all other AppDatastore methods from your original code belong here, 
     #       updated to use 'self._redis_datastore' and imported domain objects) ...
-    def getAllSavedPlaylists(self):
-        return self._redis_datastore.getAllSavedPlaylists()
+    def get_all_saved_playlists(self):
+        return self._redis_datastore.get_all_saved_playlists()
     
-    def getAllSavedShows(self):
-        return self._redis_datastore.getAllSavedShows()
+    def get_all_saved_shows(self):
+        return self._redis_datastore.get_all_saved_shows()
     
     def clear(self):
         self._redis_datastore.r.flushdb()
         self.devices.clear()
         logging.info("Application data cleared.")
 
-    def getAllSavedDevices(self):
+    def get_all_saved_devices(self):
         return self.devices
     
     # Add this missing method used in spotify_manager
-    def setUserDevice(self, device: UserDevice):
-        self.devices.append(device)
-
+    def set_user_device(self, device: UserDevice):
+        return self.devices.append(device)
+    
+    def get_playlist_tracks(self):
+        return self._redis_datastore.get_playlist_tracks()
+    
 # Instantiate the DATASTORE once as a singleton
 DATASTORE = AppDatastore()
