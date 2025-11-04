@@ -5,3 +5,5 @@ frontend/__pycache__
 **/__pycache__/
 .venv
 .DS_Store
+.vscode/
+token_cache.json

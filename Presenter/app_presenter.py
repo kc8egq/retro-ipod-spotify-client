@@ -10,7 +10,7 @@ from Model.system_utils import screen_wake
 from Constants.constants import MENU_PAGE_SIZE, MENU_RENDER_TYPE, NOW_PLAYING_RENDER, SEARCH_RENDER, UDP_IP, UDP_PORT
 logger = logging.getLogger(__name__)
 from View.view import SearchFrame, StartPage, NowPlayingFrame
-from View.view_pages import SearchResultsPage,RootPage,SearchPage,NowPlayingPage
+from View.view_pages import SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage
 from Model.system_utils import run_async_task
 
 class AppPresenter:
@@ -23,13 +23,17 @@ class AppPresenter:
         self.SCREEN_TIMEOUT_SECONDS = 60
         self.wheel_position = -1
         self.last_button = -1
+        self.datastore = DATASTORE
+        self.spotify_service = SPOTIFY_SERVICE
+        self.current_page = None
 
     def on_app_start(self):
         """
         Initiates the application's starting sequence. 
         This is the logical entry point for the app flow.
         """
-        logger.info("Application starting: Initializing first page.")
+        logger.info("Application starting: Initializing cache and first page.")
+        self.load_initial_data_cache() 
         # Create the initial "Page" object (which seems to manage your UI logic)
         self.current_page = RootPage(None) 
         
@@ -175,14 +179,16 @@ class AppPresenter:
         
         # Check the type of the current page object to decide which frame to show
         if isinstance(self.current_page, SearchPage):
-            self.app_instance.show_frame(SearchFrame) # <-- This switches the frame
-            # Update the specific SearchFrame widgets
-            self.update_search_view(render_object.query, render_object.active_char, render_object.loading, render_object.results)
+            self.app_instance.show_frame(SearchFrame) 
+            self.update_search_view(render_object.query, render_object.active_char, render_object.loading, render_object.results)        
         elif isinstance(self.current_page, NowPlayingPage):
             self.app_instance.show_frame(NowPlayingFrame) # <-- This switches the frame
             self.render_now_playing_view(render_object)
-        elif isinstance(self.current_page, RootPage): # Or any other menu page
-             self.app_instance.show_frame(StartPage) # <-- This switches the frame (your menu frame)
+        # elif isinstance(self.current_page, RootPage): # Or any other menu page
+        #      self.app_instance.show_frame(StartPage) # <-- This switches the frame (your menu frame)
+        #      self.render_menu_view(render_object)
+        elif isinstance(self.current_page, MenuPage):
+             self.app_instance.show_frame(StartPage) # Assuming StartPage is your generic menu frame
              self.render_menu_view(render_object)
         else:
              logger.warning(f"Unknown page type encountered: {type(self.current_page)}")
@@ -225,11 +231,26 @@ class AppPresenter:
             return # Stop here, don't navigate yet
 
         # If not on SearchPage, use the default navigation logic
-        if (not self.current_page.has_sub_page): return
-        self.current_page.render().unsubscribe()
-        self.current_page = self.current_page.nav_select()
-        self.render(self.current_page.render())
+        logger.info(f"Navigating away from {self.current_page.header} via select press.")
+        
+        if (not self.current_page.has_sub_page): 
+            logger.info(f"Cannot navigate. Page '{self.current_page.header}' has no sub-page (no data?).")
+            return # Exit if the page is a leaf node
 
+        # Unsubscribe the old page (if needed by your system)
+        self.current_page.render().unsubscribe()
+        
+        # Get the new page object
+        self.current_page = self.current_page.nav_select()
+
+        # Check if the selection actually returned a page (it should for ArtistsPage)
+        if self.current_page:
+            logger.info(f"Successfully navigated to: {self.current_page.header}. Triggering view update.")
+            # Call your presenter's main render method which uses the current_page state
+            self.render(self.current_page.render())
+        else:
+            logger.warning("Navigation select returned None, staying on current page.")
+            
     # Add a method to handle results when the async task finishes
     def handle_search_results(self, results):
         self.current_page.live_render.loading = False
@@ -260,3 +281,18 @@ class AppPresenter:
     def on_down_pressed(self):
         self.current_page.nav_down()
         self.render(self.current_page.render())
+        
+    def load_initial_data_cache(self):
+        """Loads necessary data into the cache asynchronously on startup."""
+        logger.info("Starting initial data cache load...")
+        
+        # Example: Load artists and albums immediately
+        # These methods within DATASTORE/SPOTIFY_SERVICE should ideally handle
+        # fetching and caching the data.
+        SPOTIFY_SERVICE.fetch_followed_artists_and_cache()
+
+        
+        # Or perhaps the Spotify Service handles the fetch and the Datastore handles the storage
+        # self.spotify_service.fetch_and_cache_artists() 
+        
+        logger.info("Finished initial data cache load.")

@@ -58,7 +58,7 @@ class Datastore():
             self.r.set(f"playlist-index:{index}", playlist_id)
 
     def set_artist(self, index, artist):
-        self.r.set("artist:"+str(index), pickle.dumps(artist))
+        self.r.set(f"artist:{index}", pickle.dumps(artist))
     
     @lru_cache(maxsize=50)
     def get_show(self, index):
@@ -153,8 +153,15 @@ class Datastore():
         return pickle.loads(pickled_pl)
 
     def get_artist(self, index):
-        pickled_pl = self.r.get("artist:"+str(index))
-        return pickle.loads(pickled_pl)
+        # The arguments list is already correct: takes 'self' and 'index'
+        pickled_pl = self.r.get(f"artist:{index}")
+        
+        # You also have a potential error here if pickled_pl is None
+        if pickled_pl:
+            return pickle.loads(pickled_pl)
+        else:
+            self.logger.warning(f"Artist not found at index {index}")
+            return None # Must handle missing data gracefully
 
     def set_saved_track(self, index, track):
         self.r.set(f"track:{index}", pickle.dumps(track))

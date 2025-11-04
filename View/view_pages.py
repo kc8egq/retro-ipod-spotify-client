@@ -380,7 +380,9 @@ class ArtistsPage(MenuPage):
         super().__init__("Artists", previous_page, has_sub_page=True)
 
     def total_size(self):
-        return DATASTORE.get_artist_count()
+        count = DATASTORE.get_artist_count()
+        logger.info(f"Artists total_size returning: {count}") # <--- ADD THIS
+        return count
 
     def page_at(self, index):
         # play track
@@ -391,8 +393,6 @@ class ArtistsPage(MenuPage):
 class AlbumsPage(MenuPage):
     def __init__(self, previous_page):
         super().__init__("Albums", previous_page, has_sub_page=True)
-        if DATASTORE.get_album_count() == 0:
-            self.has_sub_page = False 
             
     def get_content(self):
         logger.info("AlbumsPage.get_content called.")
@@ -481,8 +481,8 @@ class RootPage(MenuPage):
         self.logger = logging.getLogger(self.__class__.__name__) 
         
         self.pages = [
-            AlbumsPage(self),
             ArtistsPage(self),
+            AlbumsPage(self),
             NewReleasesPage(self),
             PlaylistsPage(self),
             ShowsPage(self),
@@ -508,7 +508,6 @@ class RootPage(MenuPage):
         pages = self.get_pages()
         if 0 <= index < len(pages):
             selected_page = pages[index]
-            # Now that self.logger exists, this line will no longer crash
             self.logger.info(f"Accessing page at index {index}: {selected_page.header}")
             return selected_page
         else:
@@ -516,13 +515,10 @@ class RootPage(MenuPage):
             return None
 
     def nav_select(self):
-        # Assuming you determine which page is selected dynamically
-        selected_index = self.index # The current selected index in the menu (which is 5 for Search)
-        
-        if selected_index == 5: # Assuming 'Search' is always index 5
-             return SearchPage(self) # Returns a new SearchPage instance
-        elif selected_index == 0:
-             # return AlbumsPage(self)
-             pass
-        # ... (rest of the logic) ...
-        return self # Default fallback
+        """
+        Use the generic MenuPage logic: 
+        Call page_at(current_index) to return the appropriate sub-page object.
+        """
+        # Delete all the if/elif/pass logic you had before.
+        # This one line handles all navigation correctly now:
+        return self.page_at(self.index)

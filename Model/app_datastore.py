@@ -21,6 +21,12 @@ class AppDatastore:
         """Retrieves the count of saved artists from the Redis datastore."""
         return self._redis_datastore.get_artist_count()
     
+    def set_artist(self, index, artist_object): # Use set_artist
+        self._redis_datastore.set_artist(index, artist_object)
+    
+    def get_artist(self,index):
+        """Retrieves the count of saved artists from the Redis datastore."""
+        return self._redis_datastore.get_artist(index)
     # All methods now reference self._redis_datastore instead of the global variable
     def get_all_saved_albums(self):
         logging.info("Retrieving all saved albums.")
