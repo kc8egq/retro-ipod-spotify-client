@@ -53,13 +53,16 @@ class UserArtist():
     def __str__(self):
         return self.name
 
-class UserPlaylist(): 
-    __slots__ = ['name', 'idx', 'uri', 'track_count']
-    def __init__(self, name, idx, uri, track_count):
+class CurrentUserPlaylist(): 
+    __slots__ = ['id', 'name', 'owner', 'public', 'collaborative', 'tracks', 'images']
+    def __init__(self, id, name, owner, public,collaborative,tracks,images):
+        self.id = id
         self.name = name
-        self.idx = idx
-        self.uri = uri
-        self.track_count = track_count
+        self.owner = owner
+        self.public = public
+        self.collaborative = collaborative
+        self.tracks = tracks
+        self.images = images
     def __str__(self):
         return self.name
 
@@ -70,3 +73,19 @@ class SearchResults():
         self.artists = artists
         self.albums = albums
         self.album_track_map = album_track_map
+
+class NowPlayingInfo():
+    # Use __slots__ for memory efficiency if you have many instances
+    __slots__ = ['title', 'artist', 'album', 'uri', 'is_playing', 'progress_ms', 'duration_ms']
+    
+    def __init__(self, title, artist, album, uri, is_playing=False, progress_ms=0, duration_ms=0):
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.uri = uri
+        self.is_playing = is_playing
+        self.progress_ms = progress_ms
+        self.duration_ms = duration_ms
+
+    def __str__(self):
+        return f"{self.artist} - {self.title}"

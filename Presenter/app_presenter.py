@@ -184,9 +184,20 @@ class AppPresenter:
         elif isinstance(self.current_page, NowPlayingPage):
             self.app_instance.show_frame(NowPlayingFrame) # <-- This switches the frame
             self.render_now_playing_view(render_object)
-        # elif isinstance(self.current_page, RootPage): # Or any other menu page
-        #      self.app_instance.show_frame(StartPage) # <-- This switches the frame (your menu frame)
-        #      self.render_menu_view(render_object)
+        elif isinstance(self.current_page, NowPlayingPage):
+            self.app_instance.show_frame(NowPlayingFrame) 
+            
+            # --- THIS IS THE CRITICAL BIT ---
+            # 'render_object' is the NowPlayingRendering instance returned by NowPlayingPage.render()
+            # We call 'subscribe' on it, passing the main Tkinter app instance
+            # and the local Presenter method responsible for updating the UI widgets.
+            
+            self.app_instance.after_cancel(render_object.after_id) # Cancel previous after loop
+            
+            # Assuming 'self.render_now_playing_view' is the function that physically updates Tkinter labels/widgets
+            render_object.subscribe(self.app_instance, self.render_now_playing_view)
+            
+            logger.info("Subscribed to NowPlayingRendering updates.")
         elif isinstance(self.current_page, MenuPage):
              self.app_instance.show_frame(StartPage) # Assuming StartPage is your generic menu frame
              self.render_menu_view(render_object)
@@ -290,7 +301,8 @@ class AppPresenter:
         # These methods within DATASTORE/SPOTIFY_SERVICE should ideally handle
         # fetching and caching the data.
         SPOTIFY_SERVICE.fetch_followed_artists_and_cache()
-
+        #SPOTIFY_SERVICE.fetch_followed_albums_and_cache()
+        SPOTIFY_SERVICE.fetch_user_playlists_and_cache()
         
         # Or perhaps the Spotify Service handles the fetch and the Datastore handles the storage
         # self.spotify_service.fetch_and_cache_artists() 

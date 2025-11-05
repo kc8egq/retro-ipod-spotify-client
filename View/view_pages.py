@@ -5,6 +5,7 @@ from Constants.constants import MENU_PAGE_SIZE,LINE_NORMAL,LINE_HIGHLIGHT,NOW_PL
 import re as re
 from functools import lru_cache 
 from Model.app_state import SPOTIFY_SERVICE, DATASTORE 
+
 class LineItem():
     def __init__(self, title = "", line_type = LINE_NORMAL, show_arrow = False):
         self.title = title
@@ -27,6 +28,21 @@ class NowPlayingCommand():
         self.has_run = True
         self.runnable()
 
+
+class NowPlayingPage():
+    # ... (__init__ method is fine) ...
+
+    def render(self):
+        """
+        Generates the data structure required by the Presenter to display the view.
+        We don't call update() here; the live_render object handles updates via subscription.
+        """
+        # You can keep the log message if you want to know when it's first rendered
+        # logger.info("Returning NowPlayingRendering object for display.")
+        
+        # Simply return the live_render object instance
+        return self.live_render 
+    
 class NowPlayingRendering(Rendering):
     def __init__(self):
         super().__init__(NOW_PLAYING_RENDER)
@@ -54,15 +70,35 @@ class NowPlayingRendering(Rendering):
         super().unsubscribe()
         self.callback = None
         self.app = None
-        
+               
 class NowPlayingPage():
     def __init__(self, previous_page, header, command):
         self.has_sub_page = False
         self.previous_page = previous_page
         self.command = command
         self.header = header
-        self.live_render = NowPlayingRendering()
         self.is_title = False
+        
+        # This line will now work because the class is imported:
+        self.live_render = NowPlayingRendering() 
+
+    def render(self):
+        """Generates the data structure required by the Presenter to display the view."""
+        
+        # Pull the live data from the shared application state
+        current_track_info = DATASTORE.now_playing
+
+        if current_track_info:
+            logger.info(f"Rendering Now Playing Page for: {current_track_info.title}")
+        else:
+            logger.info("Rendering Now Playing Page: Nothing Playing.")
+        
+        # Return the object that the Presenter uses to update the Tkinter widgets
+        return self.live_render
+
+    def nav_back(self):
+        # Implement standard back navigation
+        return self.previous_page
 
 class SearchRendering(Rendering):
     def __init__(self, query, active_char):

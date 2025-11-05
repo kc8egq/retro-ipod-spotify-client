@@ -2,6 +2,7 @@ import redis
 import pickle
 from functools import lru_cache 
 import logging
+import redis.exceptions as redis_exceptions
 
 class Datastore():
     def __init__(self):
@@ -59,6 +60,18 @@ class Datastore():
 
     def set_artist(self, index, artist):
         self.r.set(f"artist:{index}", pickle.dumps(artist))
+        
+    def set_current_user_playlist(self, index,current_user_playlist):
+        try:
+            self.r.set(f"current_user_playlist:{index}", pickle.dumps(current_user_playlist))
+            self.logger.debug(f"Successfully set key current_user_playlist:{index}") # Optional debug print
+        except redis_exceptions.ConnectionError as e:
+            self.logger.error(f"Redis connection error during SET operation: {e}")
+        except Exception as e:
+            self.logger.error(f"An unexpected error occurred during Redis SET: {e}")
+    
+    def get_current_user_playlist_count(self):
+        return len(self.r.keys("current_user_playlist:*"))
     
     @lru_cache(maxsize=50)
     def get_show(self, index):

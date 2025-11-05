@@ -10,7 +10,7 @@ from spotipy.oauth2 import SpotifyPKCE
 from Model.domain_objects import * 
 from Model.app_datastore import DATASTORE 
 logger = logging.getLogger(__name__)
-
+from Constants.constants import PAGE_SIZE
 # Note: FileCacheHandler class definition needs to be here or imported 
 # if it's used to instantiate TOKEN_CACHE elsewhere.
 class FileCacheHandler(CacheHandler):
@@ -226,7 +226,7 @@ class SpotifyService:
         logger.info("Fetching Saved Tracks")
 
         try:
-            results = self.sp.current_user_saved_tracks(limit=self.PAGE_SIZE, offset=0)
+            results = self.sp.current_user_saved_tracks(limit=PAGE_SIZE, offset=0)
             offset = 0
             
             while results:
@@ -249,13 +249,66 @@ class SpotifyService:
             logger.error(f"Error fetching saved tracks: {e}", exc_info=True)
 
         # logger.info(f"Saved Tracks fetched: {_redis_datastore.getSavedTrackCount()}")
+    # def fetch_followed_albums_and_cache(self):
+    #         logger.info("Fetching Saved Albums")
+    #         try:
+    #             results = self.sp.current_user_saved_albums(limit=PAGE_SIZE)
+    #             totalindex = 0
+    #             offset = 0
 
+    #             while results and results.get('items'):
+    #                 for idx, item in enumerate(results['items']):
+    #                     album, tracks = parse_album(item['album'])
+    #                     if album:
+    #                         DATASTORE.set_album(album, tracks, index=idx + offset)
+    #                         totalindex += 1
+    #                 if results.get('next'):
+    #                     offset += PAGE_SIZE
+    #                     results = self.sp.next(results)
+    #                 else:
+    #                     results = None
+    #         except spotipy.exceptions.SpotifyException as e:
+    #             logger.error(f"Error fetching saved albums: {e}", exc_info=True)
+
+    #         logger.info(f"Saved Alblums fetched: {DATASTORE.get_album_count()}")
+    
+    def fetch_user_playlists_and_cache(self):
+        logger.info("Fetching Followed Artists and caching locally.")  
+        try:
+            offset = 0
+            # Initial call
+            results = self.sp.current_user_playlists(limit=PAGE_SIZE)
+
+            while results:
+                for idx, item in enumerate(results['items']):
+                    total_index = idx + offset 
+                    DATASTORE.set_current_user_playlist(total_index, CurrentUserPlaylist(item['id'], item['name'], item['owner'], item['public'], item['collaborative'], item['tracks'], item['images'])) 
+                    logger.debug(f"Adding Playlist Name: {item['name']} Owner: {item['owner']}")
+                offset += PAGE_SIZE
+                
+                # Check if there is a next page
+                if results.get('next'):
+                    # Pass the entire results dictionary to get the next page
+                    results = self.sp.next(results) 
+                else:
+                    results = None # No more pages, exit the loop
+            
+            logger.info(f"Successfully cached playlists.")
+
+        except spotipy.exceptions.SpotifyException as e:
+            logger.error(f"Error fetching playlists: {e}", exc_info=True)
+        except Exception as e:
+            logger.error(f"An unexpected error occurred during playlist fetch: {e}", exc_info=True)
+            
+        logger.info(f"Followed Playlists fetched: {DATASTORE.get_current_user_playlist_count()}")
+    
     def fetch_followed_artists_and_cache(self):
             logger.info("Fetching Followed Artists and caching locally.")
+            
             try:
                 offset = 0
                 # Ensure self.sp (Spotipy client) is initialized
-                results = self.sp.current_user_followed_artists(limit=self.PAGE_SIZE)
+                results = self.sp.current_user_followed_artists(limit=PAGE_SIZE)
                 
                 # Clear existing cache if necessary before loading fresh data
                 # DATASTORE.clear_artists() 
@@ -266,7 +319,7 @@ class SpotifyService:
                         # Use DATASTORE to set artist (this is correct placement)
                         DATASTORE.set_artist(total_index, UserArtist(item['name'], item['uri'])) 
 
-                    offset += self.PAGE_SIZE
+                    offset += PAGE_SIZE
                     
                     if results.get('artists', {}).get('next'):
                         results = self.sp.next(results['artists'])
@@ -279,4 +332,26 @@ class SpotifyService:
                 logger.error(f"Error fetching followed artists: {e}", exc_info=True)
             except Exception as e:
                 logger.error(f"An unexpected error occurred during artist fetch: {e}", exc_info=True)
+                
+            logger.info(f"Followed Artists fetched: {DATASTORE.get_artist_count()}")
 
+    def update_now_playing_state(self):
+        """Fetches the current playback state and updates the DATASTORE."""
+        current_playback = self.sp.current_playback()
+        if current_playback and current_playback['is_playing']:
+            track = current_playback['item']
+            # Create a local domain object with all necessary info
+            now_playing_info = NowPlayingInfo(
+                title=track['name'],
+                artist=track['artists'][0]['name'], # Simplified, might need more logic
+                album=track['album']['name'],
+                uri=track['uri'],
+                is_playing=False,
+                progress_ms=0,
+                duration_ms=0
+            )
+            DATASTORE.now_playing = now_playing_info
+            logger.info(f"DATASTORE.now_playing updated to: {now_playing_info.title}")
+        else:
+            DATASTORE.now_playing = None
+            logger.info("Playback stopped or nothing is playing.")

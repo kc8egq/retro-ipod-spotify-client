@@ -15,6 +15,7 @@ class AppDatastore:
         self.saved_playlists = []
         self.saved_shows = []
         self.now_playing = None
+        self.current_user_playlist_object = []
         self.devices = []
 
     def get_artist_count(self):
@@ -48,7 +49,6 @@ class AppDatastore:
     def get_all_saved_devices(self):
         return self.devices
     
-    # Add this missing method used in spotify_manager
     def set_user_device(self, device: UserDevice):
         return self.devices.append(device)
     
@@ -57,5 +57,12 @@ class AppDatastore:
     
     def get_album_count(self):
         return self._redis_datastore.get_album_count()
+    
+    def get_current_user_playlist_count(self):
+        return self._redis_datastore.get_current_user_playlist_count()   
+
+    def set_current_user_playlist(self, index, current_user_playlist_object):
+        self._redis_datastore.set_current_user_playlist(index, current_user_playlist_object)
+    
 # Instantiate the DATASTORE once as a singleton
 DATASTORE = AppDatastore()
