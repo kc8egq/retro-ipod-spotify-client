@@ -1,3 +1,5 @@
+from Constants.constants import NOW_PLAYING_RENDER
+
 class UserDevice():
     __slots__ = ['id', 'name', 'is_active']
     def __init__(self, id, name, is_active):
@@ -76,16 +78,123 @@ class SearchResults():
 
 class NowPlayingInfo():
     # Use __slots__ for memory efficiency if you have many instances
-    __slots__ = ['title', 'artist', 'album', 'uri', 'is_playing', 'progress_ms', 'duration_ms']
+    __slots__ = ['currently_playing_type','title', 'name', 'track_uri', 'artist', 'album', 'duration', 'is_playing', 'progress', 'context_name', 'track_index', 'timestamp']
     
-    def __init__(self, title, artist, album, uri, is_playing=False, progress_ms=0, duration_ms=0):
+    def __init__(self, title, name, track_uri, artist, album, duration, is_playing,progress,context_name,track_index,timestamp,total_episodes):
+        self.currently_playing_type
         self.title = title
+        self.name = name
+        self.album = album
+        self.track_uri = track_uri
         self.artist = artist
         self.album = album
-        self.uri = uri
+        self.duration = duration
         self.is_playing = is_playing
-        self.progress_ms = progress_ms
-        self.duration_ms = duration_ms
+        self.progress = progress
+        self.context_name = context_name
+        self.track_index = track_index
+        self.timestamp = timestamp
+        self.total_episodes =total_episodes
+
+class UserPlaylist(): 
+    __slots__ = ['name', 'idx', 'uri', 'track_count']
+    def __init__(self, name, idx, uri, track_count):
+        self.name = name
+        self.idx = idx
+        self.uri = uri
+        self.track_count = track_count
 
     def __str__(self):
-        return f"{self.artist} - {self.title}"
+        return self.name
+
+class NowPlayingPage():
+    def __init__(self, previous_page, header, command):
+        self.has_sub_page = False
+        self.previous_page = previous_page
+        self.command = command
+        self.header = header
+        self.live_render = NowPlayingRendering()
+        self.is_title = False
+
+    def play_previous(self):
+        SpotifyService.spotify_manager.play_previous()
+        self.live_render.refresh()
+
+    def play_next(self):
+        SpotifyService.spotify_manager.play_next()
+        self.live_render.refresh()
+
+    def toggle_play(self):
+        SpotifyService.spotify_manager.toggle_play()
+        self.live_render.refresh()
+
+    def nav_prev(self):
+        SpotifyService.spotify_manager.run_async(lambda: self.play_previous()) 
+
+    def nav_next(self):
+        SpotifyService.spotify_manager.run_async(lambda: self.play_next()) 
+
+    def nav_play(self):
+        SpotifyService.spotify_manager.run_async(lambda: self.toggle_play()) 
+
+    def nav_up(self):
+        pass
+
+    def nav_down(self):
+        pass
+
+    def nav_select(self):
+        return self
+
+    def nav_back(self):
+        return self.previous_page
+
+    def render(self):
+        if (not self.command.has_run):
+            self.command.run()
+        return self.live_render
+
+class Rendering():
+    def __init__(self, type):
+        self.type = type
+
+    def unsubscribe(self):
+        pass
+
+class NowPlayingRendering(Rendering):
+    def __init__(self):
+        super().__init__(NOW_PLAYING_RENDER)
+        self.callback = None
+        self.after_id = None
+
+    def subscribe(self, app, callback):
+        if callback == self.callback:
+            return
+        new_callback = self.callback is None
+        self.callback = callback
+        self.app = app
+        if new_callback:
+            self.refresh()
+
+    def refresh(self):
+        if not self.callback:
+            return
+        if self.after_id:
+            self.app.after_cancel(self.after_id)
+        self.callback(SpotifyService.spotify_manager.DATASTORE.now_playing)
+        self.after_id = self.app.after(500, lambda: self.refresh())
+
+    def unsubscribe(self):
+        super().unsubscribe()
+        self.callback = None
+        self.app = None
+
+class NowPlayingCommand():
+    def __init__(self, runnable = lambda:()):
+        self.has_run = False
+        self.runnable = runnable
+    
+    def run(self):
+        self.has_run = True
+        self.runnable()
+        

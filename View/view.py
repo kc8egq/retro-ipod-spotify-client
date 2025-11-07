@@ -6,6 +6,7 @@ from datetime import timedelta
 from Constants.constants import MENU_PAGE_SIZE,SPOT_BLACK,LARGEFONT,SPOT_GREEN,DIVIDER_HEIGHT,SPOT_WHITE,LINE_NORMAL,LINE_HIGHLIGHT
 import platform 
 from Presenter.view_interface import ISpotifyView 
+from Model.domain_objects import NowPlayingInfo
 
 logger = logging.getLogger(__name__)
        
@@ -148,24 +149,24 @@ class NowPlayingFrame(tk.Frame):
                 self.inflated = True
         if not now_playing:
             return
-        self.track_label.set_text(now_playing['name'])
-        artist = now_playing['artist']
+        self.track_label.set_text(NowPlayingInfo.name)
+        artist = NowPlayingInfo.artist
         if self.cached_artist != artist:
             truncd_artist = artist if len(artist) < 20 else artist[0:17] + "..."
             self.artist_label.configure(text=truncd_artist)
             self.cached_artist = artist
-        album = now_playing['album']
+        album = NowPlayingInfo.album
         if self.cached_album != album:
             truncd_album = album if len(album) < 20 else album[0:17] + "..."
             self.album_label.configure(text=truncd_album)
             self.cached_album = album
-        context_name = now_playing['context_name']
+        context_name = NowPlayingInfo.context_name
         truncd_context = context_name if context_name else "Now Playing"
         truncd_context = truncd_context if len(truncd_context) < 20 else truncd_context[0:17] + "..."
         self.header_label.configure(text=truncd_context)
-        update_delta = 0 if not now_playing['is_playing'] else (time.time() - now_playing["timestamp"]) * 1000.0
-        adjusted_progress_ms = now_playing['progress'] + update_delta
-        adjusted_remaining_ms = max(0, now_playing['duration'] - adjusted_progress_ms)
+        update_delta = 0 if NowPlayingInfo.is_playing else (time.time() - NowPlayingInfo.timestamp) * 1000.0
+        adjusted_progress_ms = NowPlayingInfo.progress + update_delta
+        adjusted_remaining_ms = max(0, NowPlayingInfo.duration - adjusted_progress_ms)
         if self.update_time:
             progress_txt = ":".join(str(timedelta(milliseconds=adjusted_progress_ms)).split('.')[0].split(':')[1:3])
             remaining_txt = "-" + ":".join(str(timedelta(milliseconds=adjusted_remaining_ms)).split('.')[0].split(':')[1:3])
@@ -173,12 +174,12 @@ class NowPlayingFrame(tk.Frame):
             self.remaining_time.configure(text=remaining_txt)
         self.update_time = not self.update_time
         if self.inflated:
-            adjusted_progress_pct = min(1.0, adjusted_progress_ms / now_playing['duration'])
+            adjusted_progress_pct = min(1.0, adjusted_progress_ms / NowPlayingInfo.duration)
             self.progress_frame.coords(self.progress, self.progress_start_x, 0, self.progress_width * adjusted_progress_pct + self.progress_start_x, int(72 * SCALE))
-        if(now_playing['track_index'] < 0):
+        if(NowPlayingInfo.track_index < 0):
             self.context_label.configure(text="")
             return
-        context_str = str(now_playing['track_index']) + " of " + str(now_playing['track_total'])
+        context_str = (f"{NowPlayingInfo.track_index}  of {NowPlayingInfo.total_episodes}")
         self.context_label.configure(text=context_str)
 
 class StartPage(tk.Frame): 
@@ -250,8 +251,7 @@ class StartPage(tk.Frame):
         truncd_header = header if len(header) < 20 else header[0:17] + "..."
         self.header_label.configure(text=truncd_header)
         play_image = self.space_image
-        if now_playing is not None:
-            play_image = self.play_image if now_playing['is_playing'] else self.pause_image
+        play_image = self.play_image if NowPlayingInfo.is_playing else self.pause_image
         self.play_indicator.configure(image = play_image)
         self.play_indicator.image = play_image
         wifi_image = self.wifi_image if has_wifi else self.space_image

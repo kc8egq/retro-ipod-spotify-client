@@ -119,6 +119,14 @@ class Datastore():
         return self.get_album_uri(album_uri.decode('utf-8'))
 
     @lru_cache(maxsize=50)
+    def get_album_uri(self, uri):
+        album_id = str(uri).split(":")[-1]
+        pickled_pl = self.r.get(f"album-uri:{album_id}")
+        if (not pickled_pl):
+            return None
+        return pickle.loads(pickled_pl)
+    
+    @lru_cache(maxsize=50)
     def get_new_release(self, index):
         album_uri = self.r.get("nr-index:"+str(index))
         if (album_uri is None):

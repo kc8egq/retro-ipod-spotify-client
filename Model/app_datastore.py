@@ -1,7 +1,7 @@
 # app_datastore.py
 import logging
 import Model.datastore # Assuming this handles the raw Redis connection
-from Model.domain_objects import UserDevice # Import the objects defined above
+from Model.domain_objects import UserDevice,NowPlayingInfo # Import the objects defined above
 
 logger = logging.getLogger(__name__)
 
@@ -14,7 +14,7 @@ class AppDatastore:
         self.saved_artists = []
         self.saved_playlists = []
         self.saved_shows = []
-        self.now_playing = None
+        self.now_playing = NowPlayingInfo
         self.current_user_playlist_object = []
         self.devices = []
 
@@ -64,5 +64,17 @@ class AppDatastore:
     def set_current_user_playlist(self, index, current_user_playlist_object):
         self._redis_datastore.set_current_user_playlist(index, current_user_playlist_object)
     
+    def get_playlist_uri(self,playlist_uri):
+        self._redis_datastore.get_playlist_uri(playlist_uri)
+    
+    def set_playlist(self,playlist_obj,fetched_tracks):
+        self._redis_datastore.set_playlist(playlist_obj,fetched_tracks)
+        
+    def get_album_uri(self,uri):
+        self._redis_datastore.get_album_uri(uri)
+        
+    def set_album(self,album,tracks):
+        self._redis_datastore.set_album(album,tracks)
+        
 # Instantiate the DATASTORE once as a singleton
 DATASTORE = AppDatastore()

@@ -70,6 +70,7 @@ def main():
 
     # 7. Start the periodic updates and the main GUI loop
     periodic_update_loop()
+    presenter.periodic_now_playing_update() 
     presenter.on_app_start() # Initiates the app's initial state
     app.mainloop()
 
@@ -77,3 +78,4 @@ if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
     main()
+    

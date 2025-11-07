@@ -12,7 +12,8 @@ logger = logging.getLogger(__name__)
 from View.view import SearchFrame, StartPage, NowPlayingFrame
 from View.view_pages import SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage
 from Model.system_utils import run_async_task
-
+from Model.domain_objects import UserTrack,UserPlaylist,UserAlbum,NowPlayingInfo
+    
 class AppPresenter:
     def __init__(self, view: ISpotifyView, app_instance):
         self.view = view
@@ -292,7 +293,7 @@ class AppPresenter:
     def on_down_pressed(self):
         self.current_page.nav_down()
         self.render(self.current_page.render())
-        
+
     def load_initial_data_cache(self):
         """Loads necessary data into the cache asynchronously on startup."""
         logger.info("Starting initial data cache load...")
@@ -308,3 +309,159 @@ class AppPresenter:
         # self.spotify_service.fetch_and_cache_artists() 
         
         logger.info("Finished initial data cache load.")
+        
+    def get_now_playing(self): 
+        response = SPOTIFY_SERVICE.current_playback(additional_types='episode')
+        NowPlayingInfo.currently_playing_type = response['currently_playing_type']
+        if (NowPlayingInfo.currently_playing_type == 'episode'):
+            logger.info("Episode Playing Currently")
+            return self.get_now_playing_episode(response = response)
+        elif (NowPlayingInfo.currently_playing_type == 'track'):
+            logger.info("Episode Playing Track")
+            return self.get_now_playing_track(response = response)
+        else:
+            logger.info("Nothing is currently playing on Spotify.")
+            return None
+    
+    def periodic_now_playing_update(self):
+        """Fetches and updates the 'now playing' information."""
+        logger.info("Running periodic 'now playing' update.")
+        # This call is now correct
+        self.get_now_playing()
+        
+        # Reschedule this function
+        self.app_instance.after(15000, self.periodic_now_playing_update)
+        
+
+    # 3. Corrected track helper method (ADDED 'self')
+    def get_now_playing_track(self, response=None):
+        if not response or not response.get('item'):
+            return None
+
+        #context = response.get('context')
+        track = response['item']
+        track_uri = track['uri']
+        artist = track['artists'][0]['name']
+        track = response['item']
+        NowPlayingInfo.title = track['name']
+        NowPlayingInfo.name = track['name']
+        NowPlayingInfo.track_uri = track_uri
+        NowPlayingInfo.artist = artist
+        NowPlayingInfo.album = track['album']['name']
+        NowPlayingInfo.duration = track['duration_ms']
+        NowPlayingInfo.is_playing = response['is_playing']
+        NowPlayingInfo.progress = response['progress_ms']
+        NowPlayingInfo.context_name = None
+        NowPlayingInfo.track_index = -1
+        NowPlayingInfo.timestamp = time.time()
+        NowPlayingInfo.total_episodes = track['album']['total_tracks']
+
+        # context_type = context.get('type')
+        # if context_type == 'playlist':
+        #     uri = context.get('uri')
+        #     if uri:
+        #         # 1. Try to get playlist and tracks from Redis first
+        #         # Check your datastore implementation for exact method names (snake_case assumed)
+        #         playlist_data = DATASTORE.get_playlist_uri(uri) 
+                
+        #         playlist = None
+        #         tracks = None
+        #         if playlist_data:
+        #             playlist = playlist_data.get('playlist')
+        #             tracks = playlist_data.get('tracks')
+                    
+        #         # 2. If not in Redis, fetch from Spotify and store it
+        #         if not playlist:
+        #             # CALL HELPER WITH self.
+        #             playlist_obj, fetched_tracks = self.get_playlist(uri.split(":")[-1])
+        #             if playlist_obj:
+        #                 # Check your datastore implementation for exact method names (snake_case assumed)
+        #                 DATASTORE.set_playlist(playlist_obj, fetched_tracks)
+        #                 playlist = playlist_obj
+        #                 tracks = fetched_tracks
+        #             else:
+        #                 logger.warning(f"Playlist with URI {uri} could not be fetched.")
+                
+        #         # 3. If a playlist was found (either from Redis or Spotify), process it
+        #         if playlist:
+        #             # ... (rest of playlist logic remains same) ...
+        #             pass
+
+        # elif context_type == 'album':
+        #     uri = context.get('uri')
+        #     if uri:
+        #         # Try to get album and tracks from Redis first
+        #         # Check your datastore implementation for exact method names (snake_case assumed)
+        #         album_data = DATASTORE.get_album_uri(uri)
+                
+        #         album = None
+        #         tracks = None
+        #         if album_data:
+        #             album = album_data.get('album')
+        #             tracks = album_data.get('tracks')
+                
+        #         # If not in Redis, fetch from Spotify and store it
+        #         if not album:
+        #             # CALL HELPER WITH self.
+        #             album_obj, fetched_tracks = self.get_album(uri.split(":")[-1])
+        #             if album_obj:
+        #                 # Check your datastore implementation for exact method names (snake_case assumed)
+        #                 DATASTORE.set_album(album_obj, fetched_tracks)
+        #                 album = album_obj
+        #                 tracks = fetched_tracks
+        #             else:
+        #                 logger.warning(f"Album with URI {uri} could not be fetched.")
+                
+        #         # If a valid album was found, process it
+        #         if album:
+        #             # ... (rest of album logic remains same) ...
+        #             pass
+
+
+    # 4. Corrected episode helper method (ADDED 'self')
+    def get_now_playing_episode(self, response = None):
+        logger.info(f"Response: {response['currently_playing_type']}")
+        if(not response or not response['item']):
+            return None
+        episode = response['item']
+        publisher = episode['show']['publisher']
+        NowPlayingInfo.title = episode['show']['name']
+        NowPlayingInfo.name = episode['name']
+        NowPlayingInfo.track_uri = episode['uri']
+        NowPlayingInfo.artist = publisher
+        NowPlayingInfo.album = episode['show']['name']
+        NowPlayingInfo.duration = episode['duration_ms']
+        NowPlayingInfo.is_playing = response['is_playing']
+        NowPlayingInfo.progress = response['progress_ms']
+        NowPlayingInfo.context_name = publisher
+        NowPlayingInfo.track_index = -1
+        NowPlayingInfo.timestamp = time.time()
+        NowPlayingInfo.total_episodes = episode['show']['total_episodes']
+    
+    # 5. Corrected playlist retrieval method (ADDED 'self')
+    def get_playlist(self, id):
+        try:
+            results = SPOTIFY_SERVICE.playlist(id)
+        except Exception as e: # Catch generic exception just in case SpotifyException isn't imported
+            logger.error(f"Failed to fetch playlist {id}: {e}")
+            return None, []
+
+        if results is None:
+            logger.warning(f"Spotify API returned None for playlist {id}.")
+            return None, []
+            
+        tracks = []
+        for _, item in enumerate(results['tracks']['items']):
+            track = item['track']
+            tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))    
+        return (UserPlaylist(results['name'], 0, results['uri'], len(tracks)), tracks)
+
+    # 6. Corrected album retrieval method (ADDED 'self')
+    def get_album(self, id):
+        results = SPOTIFY_SERVICE.album(id)
+        album = results['name']
+        artist = results['artists'][0]['name']
+        tracks = []
+        for _, item in enumerate(results['tracks']['items']):
+            tracks.append(UserTrack(item['name'], artist, album, item['uri']))
+        return (UserAlbum(results['name'], artist, len(tracks), results['uri']), tracks)

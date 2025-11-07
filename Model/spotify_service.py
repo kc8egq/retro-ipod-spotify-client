@@ -40,15 +40,36 @@ class SpotifyService:
         logger.info("SpotifyService initialized.")
 
     def check_internet(self, request):
+        # ... implementation for try/except/logging ...
         try:
             result = request()
             self.has_internet = True
-        except Exception as _:
-            logger.info("no ints")
-            result = None
+            return result
+        except Exception as e:
+            logger.error(f"Connection failed: {e}") 
             self.has_internet = False
-        return result
+            return None
 
+    # ADD THIS MISSING METHOD to the class
+    def current_playback(self, additional_types='episode'):
+        """Calls the underlying spotipy current_playback method with error checking."""
+        return self.check_internet(
+            lambda: self.sp.current_playback(additional_types=additional_types)
+        )
+
+    def playlist(self, playlist_id):
+        """Fetches a playlist using the underlying spotipy client with error checking."""
+        return self.check_internet(
+            lambda: self.sp.playlist(playlist_id)
+        )
+
+    # ADD THIS METHOD (used by get_album in the presenter)
+    def album(self, album_id):
+        """Fetches an album using the underlying spotipy client with error checking."""
+        return self.check_internet(
+            lambda: self.sp.album(album_id)
+        )
+    
     def get_playlist(self, id):
         try:
             results = self.sp.playlist(id)
