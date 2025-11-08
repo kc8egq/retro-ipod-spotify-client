@@ -71,6 +71,7 @@ def main():
     # 7. Start the periodic updates and the main GUI loop
     periodic_update_loop()
     presenter.periodic_now_playing_update() 
+    presenter.periodic_update_devices()
     presenter.on_app_start() # Initiates the app's initial state
     app.mainloop()
 

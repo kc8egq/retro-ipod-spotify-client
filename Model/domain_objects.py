@@ -101,7 +101,20 @@ class NowPlayingInfo():
         self.track_index = track_index
         self.timestamp = timestamp
         self.total_episodes =total_episodes
-
+        error_message = None  
+        
+        @classmethod
+        def clear_info(cls):
+            cls.track_name = None
+            cls.artist_name = None
+            cls.currently_playing_type = None
+            cls.error_message = None
+            
+        @classmethod
+        def set_error(cls, message):
+            cls.clear_info() # Clear normal info
+            cls.error_message = message
+        
 class UserPlaylist(): 
     __slots__ = ['name', 'idx', 'uri', 'track_count']
     def __init__(self, name, idx, uri, track_count):

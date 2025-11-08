@@ -310,9 +310,20 @@ class AppPresenter:
         
         logger.info("Finished initial data cache load.")
         
-    def get_now_playing(self): 
+    def get_now_playing(self):
+        # The API call is here, it might return None if nothing is playing
         response = SPOTIFY_SERVICE.current_playback(additional_types='episode')
+
+        # Add this check to handle the 'NoneType' error
+        if response is None:
+            logger.info("No music is currently playing or API call failed. Response was None.")
+            # Optional: Add logic here to clear UI elements or set a default state
+            NowPlayingInfo.set_error("Nothing currently playing on Spotify. Start music to connect.")
+            return # Exit the function early
+
+        # If we made it this far, 'response' is a valid dictionary
         NowPlayingInfo.currently_playing_type = response['currently_playing_type']
+
         if (NowPlayingInfo.currently_playing_type == 'episode'):
             logger.info("Episode Playing Currently")
             return self.get_now_playing_episode(response = response)
@@ -320,8 +331,9 @@ class AppPresenter:
             logger.info("Episode Playing Track")
             return self.get_now_playing_track(response = response)
         else:
-            logger.info("Nothing is currently playing on Spotify.")
-            return None
+            logger.info(f"Unknown media type: {NowPlayingInfo.currently_playing_type}")
+            NowPlayingInfo.set_error(f"Unknown media type: {NowPlayingInfo.currently_playing_type}")
+
     
     def periodic_now_playing_update(self):
         """Fetches and updates the 'now playing' information."""
@@ -496,6 +508,14 @@ class AppPresenter:
         # we still need to fix the AttributeError in the View by adding the placeholder:
         # self.current_page.nav_play() 
         
+    # def periodic_update_devices(self):
+    #     logger.info("Running periodic devices update.")
+    #     # This call is now correct
+    #     self.get_update_devices()
+        
+    #     # Reschedule this function
+    #     self.app_instance.after(15000, self.periodic_update_devices)
+    
     def periodic_update_devices(self):
         logger.info("Running periodic devices update.")
         # This call is now correct
@@ -516,3 +536,4 @@ class AppPresenter:
                 device['volume_percent'], device['supports_volume']
             )
             DATASTORE.set_user_device(device_object)
+            
