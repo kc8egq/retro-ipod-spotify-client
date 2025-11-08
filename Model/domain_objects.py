@@ -1,11 +1,17 @@
 from Constants.constants import NOW_PLAYING_RENDER
 
 class UserDevice():
-    __slots__ = ['id', 'name', 'is_active']
-    def __init__(self, id, name, is_active):
+    __slots__ = ['id', 'is_active', 'is_private_session','is_restricted','name','type','volume_percent','supports_volume']
+    def __init__(self, id, is_active, is_private_session,is_restricted,name,type,volume_percent,supports_volume):
         self.id = id
-        self.name = name
         self.is_active = is_active
+        self.is_private_session = is_private_session
+        self.is_restricted = is_restricted
+        self.name = name
+        self.type = type
+        self.volume_percent = volume_percent
+        self.supports_volume = supports_volume
+        self.supports_volume = supports_volume
 
 class UserTrack():
     __slots__ = ['title', 'artist', 'album', 'uri']

@@ -192,9 +192,21 @@ class Datastore():
         return pickle.loads(pickled_pl)
 
     def set_user_device(self, device):
-        print("device:"+ str(device.id))
-        self.r.set("device:"+ str(device.id), pickle.dumps(device))
+        key_name = f"device:{device.id}"
+        self.logger.info("Attempting to save device with key: " + str(key_name))
+        try:
+            pickled_device = pickle.dumps(device)
+            # The actual set operation
+            result = self.r.set(key_name, pickled_device)
+            if result:
+                self.logger.info(f"Successfully saved key: {key_name}")
+            else:
+                self.logger.error(f"Redis set operation returned False for key: {key_name}. Data not saved.")
 
+        except Exception as e:
+            self.logger.error(f"Failed to save device {device.id} to Redis.")
+            self.logger.error(f"Exception details: {e}")
+        
     def get_saved_device(self, id):
         return self._get_saved_item("device:"+id)
 

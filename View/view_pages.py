@@ -27,21 +27,6 @@ class NowPlayingCommand():
     def run(self):
         self.has_run = True
         self.runnable()
-
-
-class NowPlayingPage():
-    # ... (__init__ method is fine) ...
-
-    def render(self):
-        """
-        Generates the data structure required by the Presenter to display the view.
-        We don't call update() here; the live_render object handles updates via subscription.
-        """
-        # You can keep the log message if you want to know when it's first rendered
-        # logger.info("Returning NowPlayingRendering object for display.")
-        
-        # Simply return the live_render object instance
-        return self.live_render 
     
 class NowPlayingRendering(Rendering):
     def __init__(self):
@@ -99,6 +84,12 @@ class NowPlayingPage():
     def nav_back(self):
         # Implement standard back navigation
         return self.previous_page
+    
+    def nav_play(self):
+        """Placeholder method requested by the Presenter. 
+           The actual action is handled by the Presenter's toggle_play_playback."""
+        logger.info("Nav Play in the Now Playing Page")
+        pass 
 
 class SearchRendering(Rendering):
     def __init__(self, query, active_char):

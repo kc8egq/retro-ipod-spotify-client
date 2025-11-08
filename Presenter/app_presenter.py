@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 from View.view import SearchFrame, StartPage, NowPlayingFrame
 from View.view_pages import SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage
 from Model.system_utils import run_async_task
-from Model.domain_objects import UserTrack,UserPlaylist,UserAlbum,NowPlayingInfo
+from Model.domain_objects import UserTrack,UserPlaylist,UserAlbum,NowPlayingInfo,UserDevice
     
 class AppPresenter:
     def __init__(self, view: ISpotifyView, app_instance):
@@ -325,12 +325,13 @@ class AppPresenter:
     
     def periodic_now_playing_update(self):
         """Fetches and updates the 'now playing' information."""
-        logger.info("Running periodic 'now playing' update.")
+        logger.info("Running periodic now playing update.")
         # This call is now correct
         self.get_now_playing()
         
         # Reschedule this function
-        self.app_instance.after(15000, self.periodic_now_playing_update)
+        self.app_instance.after(15000, self.periodic_now_playing_update)    
+
         
 
     # 3. Corrected track helper method (ADDED 'self')
@@ -465,3 +466,53 @@ class AppPresenter:
         for _, item in enumerate(results['tracks']['items']):
             tracks.append(UserTrack(item['name'], artist, album, item['uri']))
         return (UserAlbum(results['name'], artist, len(tracks), results['uri']), tracks)
+
+    def toggle_play_playback(self):
+        """Toggles the current playback state via the Model/Spotify Client."""
+        logger.info("Toggling Playback State.")
+        SPOTIFY_SERVICE.pause_playback(None)
+        # This is where the actual logic goes. 
+        # You would call a method on your Spotify integration object here:
+        # Example: self.spotify_client.toggle_playback() 
+        # For now, let's just print something:
+        logger.info("Presenter is toggling playback.")
+        
+        # After toggling, you might want to refresh the UI to show the new play/pause icon
+        # self.periodic_now_playing_update() 
+
+    def on_play_pressed(self):
+        """Handle the physical 'Play' button press from the View."""
+        logger.debug("Physical Play button pressed.")
+        
+        # Instead of calling self.current_page.nav_play(), 
+        # we call the new, centralized Presenter method:
+        self.toggle_play_playback() 
+
+        # We might still need the nav_play call for pages where 'play' means 
+        # "start the highlighted item right now" (like a menu page). 
+        # If the button *only* means toggle play/pause globally, remove the nav_play() call entirely.
+
+        # If you keep the nav_play call for specific menu behavior, 
+        # we still need to fix the AttributeError in the View by adding the placeholder:
+        # self.current_page.nav_play() 
+        
+    def periodic_update_devices(self):
+        logger.info("Running periodic devices update.")
+        # This call is now correct
+        self.get_update_devices()
+        
+        # Reschedule this function
+        self.app_instance.after(15000, self.periodic_update_devices)
+    
+    def get_update_devices(self): 
+        # (Your existing, working get_update_devices method)
+        response = SPOTIFY_SERVICE.devices()
+        for index, device in enumerate(response['devices']):
+            logger.info(f"Caching Device Name: {device['name']}")
+            # ... (rest of your device object creation) ...
+            device_object = UserDevice(
+                device['id'], device['is_active'], device['is_private_session'],
+                device['is_restricted'], device['name'], device['type'],
+                device['volume_percent'], device['supports_volume']
+            )
+            DATASTORE.set_user_device(device_object)

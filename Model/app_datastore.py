@@ -50,8 +50,8 @@ class AppDatastore:
         return self.devices
     
     def set_user_device(self, device: UserDevice):
-        return self.devices.append(device)
-    
+        self._redis_datastore.set_user_device(device)            
+        
     def get_playlist_tracks(self):
         return self._redis_datastore.get_playlist_tracks()
     
