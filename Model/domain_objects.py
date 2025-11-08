@@ -84,16 +84,24 @@ class SearchResults():
 
 class NowPlayingInfo():
     # Use __slots__ for memory efficiency if you have many instances
-    __slots__ = ['currently_playing_type','title', 'name', 'track_uri', 'artist', 'album', 'duration', 'is_playing', 'progress', 'context_name', 'track_index', 'timestamp']
-    
-    def __init__(self, title, name, track_uri, artist, album, duration, is_playing,progress,context_name,track_index,timestamp,total_episodes):
-        self.currently_playing_type
+    __slots__ = ['currently_playing_type','title', 'name', 'track_uri', 'artist', 'album', 
+                 'duration', 'is_playing', 'progress', 'context_name', 'track_index', 
+                 'timestamp', 'total_episodes', 'error_message']
+
+    # Set default values to None in the definition:
+    def __init__(self, title=None, name=None, track_uri=None, artist=None, album=None, 
+                 duration=None, is_playing=None, progress=None, context_name=None, 
+                 track_index=None, timestamp=None, total_episodes=None, error_message=None):
+        self.currently_playing_type = None
         self.title = title
         self.name = name
         self.album = album
-        self.track_uri = track_uri
+        if track_uri is None:
+            self.track_uri = [] # Default to an empty list
+        else:
+            # Ensure the input is treated as a list of strings if provided
+            self.track_uri = track_uri if isinstance(track_uri, list) else [track_uri]
         self.artist = artist
-        self.album = album
         self.duration = duration
         self.is_playing = is_playing
         self.progress = progress
@@ -101,7 +109,7 @@ class NowPlayingInfo():
         self.track_index = track_index
         self.timestamp = timestamp
         self.total_episodes =total_episodes
-        error_message = None  
+        self.error_message = error_message  
         
         @classmethod
         def clear_info(cls):

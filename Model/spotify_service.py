@@ -68,6 +68,13 @@ class SpotifyService:
             lambda: self.sp.pause_playback(device_id)
         )
 
+    def start_playback(self, device_id,context_uri,uris,offset,position_ms):
+        """Calls the underlying spotipy current_playback method with error checking."""
+        device_id = None
+        return self.check_internet(
+            lambda: self.sp.start_playback(device_id,context_uri,uris,offset,position_ms)
+        )
+        
     # def play_artist(artist_uri, device_id = None):
     #     if (not device_id):
     #         _redis_datastore.getAllSavedDevices

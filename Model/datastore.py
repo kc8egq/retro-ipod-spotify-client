@@ -192,21 +192,51 @@ class Datastore():
         return pickle.loads(pickled_pl)
 
     def set_user_device(self, device):
+        # Ensure the device object has 'id' and 'is_active' attributes
         key_name = f"device:{device.id}"
+        
+        # Correctly access the boolean attribute, not create a string key name
+        device_is_active = device.is_active 
+
         self.logger.info("Attempting to save device with key: " + str(key_name))
         try:
+            # Pickle the entire device object.
+            # When you unpickle this later, the 'is_active' attribute will be preserved.
             pickled_device = pickle.dumps(device)
+            
             # The actual set operation
             result = self.r.set(key_name, pickled_device)
+            
             if result:
                 self.logger.info(f"Successfully saved key: {key_name}")
+                self.logger.info(f"Is Active Status: {device_is_active}")
+
+                if device_is_active:
+                    self.r.set("active_device_id", device.id)
+                    self.logger.info(f"Set 'active_device_id' to {device.id}")
             else:
                 self.logger.error(f"Redis set operation returned False for key: {key_name}. Data not saved.")
 
         except Exception as e:
             self.logger.error(f"Failed to save device {device.id} to Redis.")
             self.logger.error(f"Exception details: {e}")
+
+    def get_active_device_from_cache(self):
+        # self.r.get() retrieves the raw bytes from Redis
+        active_id_bytes = self.r.get("active_device_id")
         
+        if active_id_bytes:
+            # Decode the bytes to a usable string ID
+            active_id = active_id_bytes.decode('utf-8')
+            
+            # If you want this function to return only the ID string:
+            return active_id
+            
+            # If you intended this function to return the full device object:
+            # return self.get_saved_device(active_id) 
+            
+        return None
+    
     def get_saved_device(self, id):
         return self._get_saved_item("device:"+id)
 

@@ -76,5 +76,8 @@ class AppDatastore:
     def set_album(self,album,tracks):
         self._redis_datastore.set_album(album,tracks)
         
+    def get_active_device_from_cache(self):
+        return self._redis_datastore.get_active_device_from_cache()
+        
 # Instantiate the DATASTORE once as a singleton
 DATASTORE = AppDatastore()

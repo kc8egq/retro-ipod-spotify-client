@@ -313,7 +313,6 @@ class AppPresenter:
     def get_now_playing(self):
         # The API call is here, it might return None if nothing is playing
         response = SPOTIFY_SERVICE.current_playback(additional_types='episode')
-
         # Add this check to handle the 'NoneType' error
         if response is None:
             logger.info("No music is currently playing or API call failed. Response was None.")
@@ -368,6 +367,24 @@ class AppPresenter:
         NowPlayingInfo.track_index = -1
         NowPlayingInfo.timestamp = time.time()
         NowPlayingInfo.total_episodes = track['album']['total_tracks']
+
+        # data_dict = {
+        #     'title': track['name'],
+        #     'name': track['name'],
+        #     'track_uri:': track_uri,
+        #     'artist': artist,
+        #     'album': track['album']['name'],
+        #     'duration': track['duration_ms'],
+        #     'is_playing': response['is_playing'],
+        #     'progress': response['progress_ms'],
+        #     'context_name': None,
+        #     'track_index': -1,
+        #     'timestamp': time.time(),
+        #     'total_episodes': track['album']['total_tracks']            
+        # }
+
+        # info = NowPlayingInfo(**data_dict)
+        # logger.info(f"Joe Boo say,: {info}")
 
         # context_type = context.get('type')
         # if context_type == 'playlist':
@@ -451,6 +468,23 @@ class AppPresenter:
         NowPlayingInfo.timestamp = time.time()
         NowPlayingInfo.total_episodes = episode['show']['total_episodes']
     
+        # data_dict = {
+        #     'title': episode['show']['name'],
+        #     'name': episode['name'],
+        #     'track_uri:': episode['uri'],
+        #     'artist': publisher,
+        #     'album': episode['show']['name'],
+        #     'duration': episode['duration_ms'],
+        #     'is_playing': response['is_playing'],
+        #     'progress': response['progress_ms'],
+        #     'context_name': publisher,
+        #     'track_index': -1,
+        #     'timestamp': time.time(),
+        #     'total_episodes': episode['show']['total_episodes']           
+        # }
+
+        # info = NowPlayingInfo(**data_dict)
+        # logger.info(f"Joe Boo say,: {info}")
     # 5. Corrected playlist retrieval method (ADDED 'self')
     def get_playlist(self, id):
         try:
@@ -482,15 +516,26 @@ class AppPresenter:
     def toggle_play_playback(self):
         """Toggles the current playback state via the Model/Spotify Client."""
         logger.info("Toggling Playback State.")
-        SPOTIFY_SERVICE.pause_playback(None)
-        # This is where the actual logic goes. 
-        # You would call a method on your Spotify integration object here:
-        # Example: self.spotify_client.toggle_playback() 
-        # For now, let's just print something:
-        logger.info("Presenter is toggling playback.")
+        logger.debug(f"Active device id:{DATASTORE.get_active_device_from_cache()}")
         
-        # After toggling, you might want to refresh the UI to show the new play/pause icon
-        # self.periodic_now_playing_update() 
+        current_playback_state = SPOTIFY_SERVICE.current_playback()
+        if current_playback_state:
+            if current_playback_state['is_playing']:
+                logger.info("Playback is active, attempting to pause.")
+                SPOTIFY_SERVICE.pause_playback(DATASTORE.get_active_device_from_cache())
+            else:
+                
+                logger.info("Playback is paused, attempting to play/resume.")
+                logger.info(f"Device ID: {DATASTORE.get_active_device_from_cache()} ")
+                logger.info(f"Device ID: {NowPlayingInfo.track_uri} ")
+                logger.info(f"Device ID: {NowPlayingInfo.progress} ")
+                SPOTIFY_SERVICE.start_playback(device_id=DATASTORE.get_active_device_from_cache(),
+                                               context_uri=None,
+                                               uris=[NowPlayingInfo.track_uri],
+                                               offset=None,
+                                               position_ms=NowPlayingInfo.progress) 
+        else:
+            logger.warning("Could not determine playback state. Cannot toggle.")
 
     def on_play_pressed(self):
         """Handle the physical 'Play' button press from the View."""
