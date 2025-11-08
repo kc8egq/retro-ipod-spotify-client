@@ -526,9 +526,6 @@ class AppPresenter:
             else:
                 
                 logger.info("Playback is paused, attempting to play/resume.")
-                logger.info(f"Device ID: {DATASTORE.get_active_device_from_cache()} ")
-                logger.info(f"Device ID: {NowPlayingInfo.track_uri} ")
-                logger.info(f"Device ID: {NowPlayingInfo.progress} ")
                 SPOTIFY_SERVICE.start_playback(device_id=DATASTORE.get_active_device_from_cache(),
                                                context_uri=None,
                                                uris=[NowPlayingInfo.track_uri],

@@ -1,12 +1,22 @@
-frontend/start_retro-ipod-spotify-client.shBK
-frontend/token_cache.json
-frontend/__pycache__
-.env
+# .gitignore
+
+# Standard Python ignores
+__pycache__/
 **/__pycache__/
 .venv
+
+# OS/Editor specific ignores
 .DS_Store
 .vscode/
+
+# Project Specific Files/Patterns to Ignore
+.env
 token_cache.json
 scripts/
-notest.txt
-frontend/
+*.txt
+
+# Ignore specific files that were already committed (after running git rm --cached)
+frontend/start_retro-ipod-spotify-client.sh
+
+# If you want to ignore the entire 'frontend/' directory EXCEPT for files you explicitly commit, use this line:
+# frontend/

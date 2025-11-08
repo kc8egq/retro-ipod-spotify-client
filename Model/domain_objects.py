@@ -143,27 +143,6 @@ class NowPlayingPage():
         self.live_render = NowPlayingRendering()
         self.is_title = False
 
-    def play_previous(self):
-        SpotifyService.spotify_manager.play_previous()
-        self.live_render.refresh()
-
-    def play_next(self):
-        SpotifyService.spotify_manager.play_next()
-        self.live_render.refresh()
-
-    def toggle_play(self):
-        SpotifyService.spotify_manager.toggle_play()
-        self.live_render.refresh()
-
-    def nav_prev(self):
-        SpotifyService.spotify_manager.run_async(lambda: self.play_previous()) 
-
-    def nav_next(self):
-        SpotifyService.spotify_manager.run_async(lambda: self.play_next()) 
-
-    def nav_play(self):
-        SpotifyService.spotify_manager.run_async(lambda: self.toggle_play()) 
-
     def nav_up(self):
         pass
 
