@@ -3,6 +3,7 @@ import os
 from dotenv import load_dotenv
 load_dotenv()
 from Constants.constants import LOG_DIR,LOG_LEVEL,UDP_IP,UDP_PORT
+from View.view_pages import RootPage
 script_filename = os.path.basename(os.path.abspath(__file__))
 log_dirname = os.path.join(LOG_DIR, script_filename.replace('.py', ''))
 log_filename = script_filename.replace('.py', '.log')

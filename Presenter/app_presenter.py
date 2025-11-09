@@ -305,26 +305,20 @@ class AppPresenter:
         #SPOTIFY_SERVICE.fetch_followed_albums_and_cache()
         SPOTIFY_SERVICE.fetch_user_playlists_and_cache()
         
-        # Or perhaps the Spotify Service handles the fetch and the Datastore handles the storage
-        # self.spotify_service.fetch_and_cache_artists() 
+
         
         logger.info("Finished initial data cache load.")
         
     def get_now_playing(self):
-        if not SPOTIFY_SERVICE.sp.current_user_playing_track(): # Example condition for nothing playing
-            # Assuming you have an instance variable, for example, self.now_playing_info
-            # If 'self.now_playing_info' is your instance:
+        if not SPOTIFY_SERVICE.sp.current_user_playing_track():
             NowPlayingInfo.set_error("Nothing currently playing on Spotify. Start music to connect.") 
-            return # Or handle the error as needed
+            return
 
-        # The API call is here, it might return None if nothing is playing
         response = SPOTIFY_SERVICE.current_playback(additional_types='episode')
-        # Add this check to handle the 'NoneType' error
         if response is None:
             logger.info("No music is currently playing or API call failed. Response was None.")
-            # Optional: Add logic here to clear UI elements or set a default state
             NowPlayingInfo.set_error("Nothing currently playing on Spotify. Start music to connect.")
-            return # Exit the function early
+            return
 
         NowPlayingInfo.set_error(None) 
         NowPlayingInfo.currently_playing_type = response['currently_playing_type']
@@ -343,20 +337,16 @@ class AppPresenter:
     def periodic_now_playing_update(self):
         """Fetches and updates the 'now playing' information."""
         logger.info("Running periodic now playing update.")
-        # This call is now correct
         self.get_now_playing()
         
-        # Reschedule this function
         self.app_instance.after(15000, self.periodic_now_playing_update)    
 
         
 
-    # 3. Corrected track helper method (ADDED 'self')
     def get_now_playing_track(self, response=None):
         if not response or not response.get('item'):
             return None
 
-        #context = response.get('context')
         track = response['item']
         track_uri = track['uri']
         artist = track['artists'][0]['name']
@@ -374,87 +364,7 @@ class AppPresenter:
         NowPlayingInfo.timestamp = time.time()
         NowPlayingInfo.total_episodes = track['album']['total_tracks']
 
-        # data_dict = {
-        #     'title': track['name'],
-        #     'name': track['name'],
-        #     'track_uri:': track_uri,
-        #     'artist': artist,
-        #     'album': track['album']['name'],
-        #     'duration': track['duration_ms'],
-        #     'is_playing': response['is_playing'],
-        #     'progress': response['progress_ms'],
-        #     'context_name': None,
-        #     'track_index': -1,
-        #     'timestamp': time.time(),
-        #     'total_episodes': track['album']['total_tracks']            
-        # }
 
-        # info = NowPlayingInfo(**data_dict)
-        # logger.info(f"Joe Boo say,: {info}")
-
-        # context_type = context.get('type')
-        # if context_type == 'playlist':
-        #     uri = context.get('uri')
-        #     if uri:
-        #         # 1. Try to get playlist and tracks from Redis first
-        #         # Check your datastore implementation for exact method names (snake_case assumed)
-        #         playlist_data = DATASTORE.get_playlist_uri(uri) 
-                
-        #         playlist = None
-        #         tracks = None
-        #         if playlist_data:
-        #             playlist = playlist_data.get('playlist')
-        #             tracks = playlist_data.get('tracks')
-                    
-        #         # 2. If not in Redis, fetch from Spotify and store it
-        #         if not playlist:
-        #             # CALL HELPER WITH self.
-        #             playlist_obj, fetched_tracks = self.get_playlist(uri.split(":")[-1])
-        #             if playlist_obj:
-        #                 # Check your datastore implementation for exact method names (snake_case assumed)
-        #                 DATASTORE.set_playlist(playlist_obj, fetched_tracks)
-        #                 playlist = playlist_obj
-        #                 tracks = fetched_tracks
-        #             else:
-        #                 logger.warning(f"Playlist with URI {uri} could not be fetched.")
-                
-        #         # 3. If a playlist was found (either from Redis or Spotify), process it
-        #         if playlist:
-        #             # ... (rest of playlist logic remains same) ...
-        #             pass
-
-        # elif context_type == 'album':
-        #     uri = context.get('uri')
-        #     if uri:
-        #         # Try to get album and tracks from Redis first
-        #         # Check your datastore implementation for exact method names (snake_case assumed)
-        #         album_data = DATASTORE.get_album_uri(uri)
-                
-        #         album = None
-        #         tracks = None
-        #         if album_data:
-        #             album = album_data.get('album')
-        #             tracks = album_data.get('tracks')
-                
-        #         # If not in Redis, fetch from Spotify and store it
-        #         if not album:
-        #             # CALL HELPER WITH self.
-        #             album_obj, fetched_tracks = self.get_album(uri.split(":")[-1])
-        #             if album_obj:
-        #                 # Check your datastore implementation for exact method names (snake_case assumed)
-        #                 DATASTORE.set_album(album_obj, fetched_tracks)
-        #                 album = album_obj
-        #                 tracks = fetched_tracks
-        #             else:
-        #                 logger.warning(f"Album with URI {uri} could not be fetched.")
-                
-        #         # If a valid album was found, process it
-        #         if album:
-        #             # ... (rest of album logic remains same) ...
-        #             pass
-
-
-    # 4. Corrected episode helper method (ADDED 'self')
     def get_now_playing_episode(self, response = None):
         logger.info(f"Response: {response['currently_playing_type']}")
         if(not response or not response['item']):
@@ -474,24 +384,6 @@ class AppPresenter:
         NowPlayingInfo.timestamp = time.time()
         NowPlayingInfo.total_episodes = episode['show']['total_episodes']
     
-        # data_dict = {
-        #     'title': episode['show']['name'],
-        #     'name': episode['name'],
-        #     'track_uri:': episode['uri'],
-        #     'artist': publisher,
-        #     'album': episode['show']['name'],
-        #     'duration': episode['duration_ms'],
-        #     'is_playing': response['is_playing'],
-        #     'progress': response['progress_ms'],
-        #     'context_name': publisher,
-        #     'track_index': -1,
-        #     'timestamp': time.time(),
-        #     'total_episodes': episode['show']['total_episodes']           
-        # }
-
-        # info = NowPlayingInfo(**data_dict)
-        # logger.info(f"Joe Boo say,: {info}")
-    # 5. Corrected playlist retrieval method (ADDED 'self')
     def get_playlist(self, id):
         try:
             results = SPOTIFY_SERVICE.playlist(id)
@@ -547,22 +439,6 @@ class AppPresenter:
         # Instead of calling self.current_page.nav_play(), 
         # we call the new, centralized Presenter method:
         self.toggle_play_playback() 
-
-        # We might still need the nav_play call for pages where 'play' means 
-        # "start the highlighted item right now" (like a menu page). 
-        # If the button *only* means toggle play/pause globally, remove the nav_play() call entirely.
-
-        # If you keep the nav_play call for specific menu behavior, 
-        # we still need to fix the AttributeError in the View by adding the placeholder:
-        # self.current_page.nav_play() 
-        
-    # def periodic_update_devices(self):
-    #     logger.info("Running periodic devices update.")
-    #     # This call is now correct
-    #     self.get_update_devices()
-        
-    #     # Reschedule this function
-    #     self.app_instance.after(15000, self.periodic_update_devices)
     
     def periodic_update_devices(self):
         logger.info("Running periodic devices update.")
@@ -584,4 +460,3 @@ class AppPresenter:
                 device['volume_percent'], device['supports_volume']
             )
             DATASTORE.set_user_device(device_object)
-            

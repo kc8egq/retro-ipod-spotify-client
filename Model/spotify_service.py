@@ -77,71 +77,7 @@ class SpotifyService:
         return self.check_internet(
             lambda: self.sp.start_playback(device_id,context_uri,uris,offset,position_ms)
         )
-        
-    # def play_artist(artist_uri, device_id = None):
-    #     if (not device_id):
-    #         _redis_datastore.getAllSavedDevices
-    #         devices = _redis_datastore.getAllSavedDevices()
-    #         if (len(devices) == 0):
-    #             logger.error("Can't play artist error! No devices.")
-    #             return
-    #         device_id = devices[0].id
-    #     response = sp.start_playback(device_id=device_id, context_uri=artist_uri)
-    #     refresh_now_playing()
-    #     logger.info(response)
 
-    # def play_track(track_uri, device_id = None):
-    #     if (not device_id):
-    #         devices = self.sp.getAllSavedDevices()
-    #         if (len(devices) == 0):
-    #             logger.error("Can't play track error! No devices.")
-    #             return
-    #         device_id = devices[0].id
-    #     self.sp.start_playback(device_id=device_id, uris=[track_uri])
-
-    # def play_episode(episode_uri, device_id = None):
-    #     if(not device_id):
-    #         devices = _redis_datastore.getAllSavedDevices()
-    #         if(len(devices) == 0):
-    #             logger.error("Can't play episode error! No devices.")
-    #             return
-    #         device_id = devices[0].id
-    #     sp.start_playback(device_id=device_id, uris=[episode_uri])
-
-    # def play_from_playlist(playist_uri, track_uri, device_id = None):
-    #     if (not device_id):
-    #         devices = _redis_datastore.getAllSavedDevices()
-    #         if (len(devices) == 0):
-    #             logger.error("Can't play from Playlist error! No devices.")
-    #             return
-    #         device_id = devices[0].id
-    #     sp.start_playback(device_id=device_id, context_uri=playist_uri, offset={"uri": track_uri})
-    #     refresh_now_playing()
-
-    # def play_from_show(show_uri, episode_uri, device_id = None):
-    #     if(not device_id):
-    #         devices = _redis_datastore.getAllSavedDevices()
-    #         if (len(devices) == 0):
-    #             logger.error("Can't play from Show error! No devices.")
-    #             return
-    #         device_id = devices[0].id
-    #     sp.start_playback(device_id=device_id, context_uri=show_uri, offset={"uri": episode_uri})
-    #     refresh_now_playing()
-
-    # def get_now_playing():
-    #     response = check_internet(lambda: sp.current_playback(additional_types='episode'))
-    #     if (not response):
-    #         return None
-
-    #     if (response['currently_playing_type'] == 'episode'):
-    #         return get_now_playing_episode(response = response)
-    #     else:
-    #         return get_now_playing_track(response = response)
-
-    # def get_now_playing_track(response=None):
-    #     if not response or not response.get('item'):
-    #         return None
-        
     def playlist(self, playlist_id):
         """Fetches a playlist using the underlying spotipy client with error checking."""
         return self.check_internet(
@@ -413,17 +349,14 @@ class SpotifyService:
             
             try:
                 offset = 0
-                # Ensure self.sp (Spotipy client) is initialized
-                results = self.sp.current_user_followed_artists(limit=PAGE_SIZE)
-                
-                # Clear existing cache if necessary before loading fresh data
-                # DATASTORE.clear_artists() 
-                
+                results = self.sp.current_user_followed_artists(limit=PAGE_SIZE)              
+
                 while results:
                     for idx, item in enumerate(results['artists']['items']):
                         total_index = idx + offset 
-                        # Use DATASTORE to set artist (this is correct placement)
-                        DATASTORE.set_artist(total_index, UserArtist(item['name'], item['uri'])) 
+                        
+                        artist_object = Artist(item) 
+                        DATASTORE.set_artist(total_index, artist_object)
 
                     offset += PAGE_SIZE
                     

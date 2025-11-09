@@ -1,3 +1,4 @@
+from typing import Any, Dict, List, Optional
 from Constants.constants import NOW_PLAYING_RENDER
 
 class UserDevice():
@@ -54,12 +55,12 @@ class UserShow():
         return self.name + " - " + self.publisher
 
 class UserArtist():
-    __slots__ = ['name', 'uri']
-    def __init__(self, name, uri):
+    __slots__ = ['id', 'name', 'genres','uri']
+    def __init__(self, id, name, genres,uri):
+        self.id = id
         self.name = name
+        self.genres = genres
         self.uri = uri
-    def __str__(self):
-        return self.name
 
 class CurrentUserPlaylist(): 
     __slots__ = ['id', 'name', 'owner', 'public', 'collaborative', 'tracks', 'images']
@@ -205,4 +206,80 @@ class NowPlayingCommand():
     def run(self):
         self.has_run = True
         self.runnable()
+
+
+class Image:
+    """Models the Image object within the album structure."""
+    __slots__ = ['url', 'height', 'width']
+
+    def __init__(self, data: Dict[str, Any]):
+        self.url: str = data.get('url', '')
+        self.height: Optional[int] = data.get('height')
+        self.width: Optional[int] = data.get('width')
+
+class Artist:
+    """Models a simplified Artist object (used in both album and track level)."""
+    __slots__ = ['id', 'name', 'genres', 'uri', 'href', 'external_urls']
+
+    def __init__(self, data: dict):
+        # Initialize attributes from the input dictionary data
+        self.id = data.get('id')
+        self.name = data.get('name')
+        self.genres = data.get('genres', []) # Genres might be missing in some API contexts
+        self.uri = data.get('uri')
+        self.href = data.get('href')
+        self.external_urls = data.get('external_urls', {})
+
+    def __str__(self):
+        return self.name
+    def __str__(self):
+        return self.uri
+
+class Album:
+    """Models the Album object within the Track structure."""
+    __slots__ = ['album_type', 'total_tracks', 'id', 'name', 'release_date', 
+                 'uri', 'artists', 'images']
+
+    def __init__(self, data: Dict[str, Any]):
+        self.album_type: str = data.get('album_type', '')
+        self.total_tracks: int = data.get('total_tracks', 0)
+        self.id: str = data.get('id', '')
+        self.name: str = data.get('name', '')
+        self.release_date: str = data.get('release_date', '')
+        self.uri: str = data.get('uri', '')
         
+        # Initialize nested lists of objects
+        self.images: List[Image] = [Image(img) for img in data.get('images', [])]
+        self.artists: List[Artist] = [Artist(art) for art in data.get('artists', [])]
+
+# --- Main Track Class ---
+
+class Track:
+    """
+    Models the main Spotify API Track object provided in the schema.
+    """
+    __slots__ = ['id', 'name', 'uri', 'duration_ms', 'explicit', 
+                 'disc_number', 'track_number', 'popularity', 
+                 'is_local', 'album', 'artists', 'preview_url']
+
+    def __init__(self, data: Dict[str, Any]):
+        self.id: str = data.get('id', '')
+        self.name: str = data.get('name', '')
+        self.uri: str = data.get('uri', '')
+        self.duration_ms: int = data.get('duration_ms', 0)
+        self.explicit: bool = data.get('explicit', False)
+        self.disc_number: int = data.get('disc_number', 0)
+        self.track_number: int = data.get('track_number', 0)
+        self.popularity: int = data.get('popularity', 0)
+        self.is_local: bool = data.get('is_local', False)
+        self.preview_url: Optional[str] = data.get('preview_url')
+        
+        # Initialize nested objects
+        album_data = data.get('album', {})
+        self.album: Optional[Album] = Album(album_data) if album_data else None
+        
+        self.artists: List[Artist] = [Artist(art) for art in data.get('artists', [])]
+        
+    def __str__(self):
+        artist_names = ", ".join([artist.name for artist in self.artists])
+        return f'"{self.name}" by {artist_names} (Album: {self.album.name if self.album else "N/A"})'

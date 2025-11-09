@@ -414,9 +414,58 @@ class ArtistsPage(MenuPage):
     def page_at(self, index):
         # play track
         artist = DATASTORE.get_artist(index)
-        command = NowPlayingCommand(lambda: SPOTIFY_SERVICE.play_artist(artist.uri))
-        return NowPlayingPage(self, artist.name, command)
+        return ArtistsTopTracks(self, artist.name, artist.uri)
 
+
+class ArtistsTopTracks(MenuPage):
+    def __init__(self, previous_page, artist_name, artist_uri):
+        super().__init__(artist_name, previous_page, has_sub_page=False)
+        self.artist_uri = artist_uri
+        
+        # --- MOCK DATA START ---
+        # Define a simple structure for a mock track object (we only need 'name' and 'uri' for now)
+        class MockTrack:
+            def __init__(self, name, uri):
+                self.name = name
+                self.uri = uri
+
+        if "The Killers" in artist_name:
+             self.tracks = [
+                MockTrack("Mr. Brightside", "spotify:track:003vvx7Niy0yvhvHt4a68B"),
+                MockTrack("Halo", "spotify:track:4JehY6amrBLoQJ5D4mPzFE"),
+                MockTrack("Single Ladies (Put a Ring on It)", "spotify:track:5zF1HPjZ9yC3Q4ZcpgdC15"),
+                MockTrack("Texas Hold 'Em", "spotify:track:3eZ0PqKsy47h4qgT5hGqPZ"),
+             ]
+        else:
+            # Generic fallback mock data
+            self.tracks = [
+                MockTrack(f"Mock Track 1 for {artist_name}", "spotify:track:MOCKURI001"),
+                MockTrack(f"Mock Track 2 for {artist_name}", "spotify:track:MOCKURI002"),
+                MockTrack(f"Mock Track 3 for {artist_name}", "spotify:track:MOCKURI003"),
+            ]
+        # --- MOCK DATA END ---
+
+    def total_size(self):
+        # The total size is simply the number of tracks we defined
+        count = len(self.tracks) if self.tracks else 0
+        logger.info(f"ArtistTracksPage total_size returning: {count}")
+        return count
+
+    def page_at(self, index):
+        track = self.tracks[index]
+
+        # The command now uses the mock URIs
+        command = NowPlayingCommand(
+            # We still assume SPOTIFY_SERVICE.play_track_list exists 
+            # and takes a list of URIs and an index
+            lambda: SPOTIFY_SERVICE.play_track_list(
+                track_uris=[t.uri for t in self.tracks],
+                start_index=index
+            )
+        )
+        
+        return NowPlayingPage(self, track.name, command)
+    
 class AlbumsPage(MenuPage):
     def __init__(self, previous_page):
         super().__init__("Albums", previous_page, has_sub_page=True)
