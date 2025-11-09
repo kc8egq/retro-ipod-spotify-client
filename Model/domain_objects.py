@@ -96,6 +96,8 @@ class NowPlayingInfo():
         self.title = title
         self.name = name
         self.album = album
+        self.error_message=""
+        
         if track_uri is None:
             self.track_uri = [] # Default to an empty list
         else:
@@ -111,17 +113,17 @@ class NowPlayingInfo():
         self.total_episodes =total_episodes
         self.error_message = error_message  
         
-        @classmethod
-        def clear_info(cls):
-            cls.track_name = None
-            cls.artist_name = None
-            cls.currently_playing_type = None
-            cls.error_message = None
-            
-        @classmethod
-        def set_error(cls, message):
-            cls.clear_info() # Clear normal info
-            cls.error_message = message
+    @classmethod
+    def clear_info(cls):
+        cls.track_name = None
+        cls.artist_name = None
+        cls.currently_playing_type = None
+        cls.error_message = None
+        
+    @classmethod
+    def set_error(cls, message):
+        cls.clear_info() # Clear normal info
+        cls.error_message = message
         
 class UserPlaylist(): 
     __slots__ = ['name', 'idx', 'uri', 'track_count']

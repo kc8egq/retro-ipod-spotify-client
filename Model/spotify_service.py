@@ -60,7 +60,10 @@ class SpotifyService:
         return self.check_internet(
             lambda: self.sp.current_playback(additional_types=additional_types)
         )
-           
+    
+    def current_user_playing_track(self):
+        return self.sp.current_user_playing_track()
+    
     def pause_playback(self, device_id):
         """Calls the underlying spotipy current_playback method with error checking."""
         device_id = None

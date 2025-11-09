@@ -139,26 +139,51 @@ class NowPlayingFrame(tk.Frame):
         
     def update_now_playing(self, now_playing):
         if not self.inflated:
+            # ... [UI inflation logic omitted for brevity, looks fine] ...
             parent_width = self.winfo_width()
             if parent_width > 2:
                 self.midpoint = (parent_width / 2) - 40
                 self.progress_width = self.frame_img.width()
                 self.progress_start_x = self.midpoint - self.progress_width / 2
-                self.progress = self.progress_frame.create_rectangle(self.progress_start_x, 0, self.midpoint, int(72 * SCALE) , fill=SPOT_GREEN)
+                # Use appropriate height value instead of int(72 * SCALE) if needed
+                self.progress = self.progress_frame.create_rectangle(self.progress_start_x, 0, self.midpoint, 5, fill=SPOT_GREEN) 
                 self.progress_frame.create_image(self.midpoint, (self.frame_img.height() - 1)/2, image=self.frame_img)
                 self.inflated = True
+        
+        # Ensure the 'now_playing' instance actually has data
         if not now_playing:
             return
-        self.track_label.set_text(NowPlayingInfo.name)
-        artist = NowPlayingInfo.artist
+
+        # --- NEW LOGIC: Check for error message first ---
+        if now_playing.error_message and now_playing.error_message.strip():
+            # Display the error message in the main track label
+            self.track_label.set_text(now_playing.error_message)
+            # Clear other labels
+            self.artist_label.configure(text="")
+            self.album_label.configure(text="")
+            self.cached_artist = None
+            self.cached_album = None
+            return # Stop processing normal track info
+
+        # --- OLD LOGIC (modified to use the 'now_playing' instance) ---
+
+        # FIX: Use 'now_playing.name' instead of 'NowPlayingInfo.name'
+        self.track_label.set_text(now_playing.name) 
+
+        # FIX: Use 'now_playing.artist' instead of 'NowPlayingInfo.artist'
+        artist = now_playing.artist
         if self.cached_artist != artist:
             truncd_artist = artist if len(artist) < 20 else artist[0:17] + "..."
-            self.artist_label.configure(text=truncd_artist)
+            # This line was likely missing the 'text=' argument in your original snippet?
+            self.artist_label.configure(text=truncd_artist) 
             self.cached_artist = artist
-        album = NowPlayingInfo.album
+
+        # FIX: Use 'now_playing.album' instead of 'NowPlayingInfo.album'
+        album = now_playing.album
         if self.cached_album != album:
             truncd_album = album if len(album) < 20 else album[0:17] + "..."
-            self.album_label.configure(text=truncd_album)
+            # This line was likely missing the 'text=' argument in your original snippet?
+            self.album_label.configure(text=truncd_album) 
             self.cached_album = album
         context_name = NowPlayingInfo.context_name
         truncd_context = context_name if context_name else "Now Playing"

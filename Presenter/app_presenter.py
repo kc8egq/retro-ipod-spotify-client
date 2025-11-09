@@ -311,6 +311,12 @@ class AppPresenter:
         logger.info("Finished initial data cache load.")
         
     def get_now_playing(self):
+        if not SPOTIFY_SERVICE.sp.current_user_playing_track(): # Example condition for nothing playing
+            # Assuming you have an instance variable, for example, self.now_playing_info
+            # If 'self.now_playing_info' is your instance:
+            NowPlayingInfo.set_error("Nothing currently playing on Spotify. Start music to connect.") 
+            return # Or handle the error as needed
+
         # The API call is here, it might return None if nothing is playing
         response = SPOTIFY_SERVICE.current_playback(additional_types='episode')
         # Add this check to handle the 'NoneType' error
@@ -320,9 +326,9 @@ class AppPresenter:
             NowPlayingInfo.set_error("Nothing currently playing on Spotify. Start music to connect.")
             return # Exit the function early
 
-        # If we made it this far, 'response' is a valid dictionary
+        NowPlayingInfo.set_error(None) 
         NowPlayingInfo.currently_playing_type = response['currently_playing_type']
-
+        
         if (NowPlayingInfo.currently_playing_type == 'episode'):
             logger.info("Episode Playing Currently")
             return self.get_now_playing_episode(response = response)
