@@ -3,6 +3,7 @@ import pickle
 from functools import lru_cache 
 import logging
 import redis.exceptions as redis_exceptions
+from Constants.constants import CACHE_TTL_SECONDS,CACHE_KEY_ARTIST,CACHE_KEY_PLAYBACK_STATE
 
 class Datastore():
     def __init__(self):
@@ -175,7 +176,7 @@ class Datastore():
 
     def get_artist(self, index):
         # The arguments list is already correct: takes 'self' and 'index'
-        pickled_pl = self.r.get(f"artist:{index}")
+        pickled_pl = self.r.get(f"{CACHE_KEY_ARTIST}:{index}")
         
         # You also have a potential error here if pickled_pl is None
         if pickled_pl:
@@ -327,3 +328,9 @@ class Datastore():
 
     def clear(self):
         self.r.flushdb()
+        
+    def set_playback_state(self,key,json_data,cache_ttl):
+        self.r.set(key, json_data, ex=cache_ttl)
+    
+    def get_playback_state(self):
+        return self.r.get(CACHE_KEY_PLAYBACK_STATE)

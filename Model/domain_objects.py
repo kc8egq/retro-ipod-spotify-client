@@ -1,5 +1,9 @@
-from typing import Any, Dict, List, Optional
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Union
 from Constants.constants import NOW_PLAYING_RENDER
+import json
+from typing import Dict, Any, List, Optional, Union
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 class UserDevice():
     __slots__ = ['id', 'is_active', 'is_private_session','is_restricted','name','type','volume_percent','supports_volume']
@@ -82,7 +86,8 @@ class SearchResults():
         self.artists = artists
         self.albums = albums
         self.album_track_map = album_track_map
-
+        
+@dataclass
 class NowPlayingInfo():
     # Use __slots__ for memory efficiency if you have many instances
     __slots__ = ['currently_playing_type','title', 'name', 'track_uri', 'artist', 'album', 
@@ -207,79 +212,229 @@ class NowPlayingCommand():
         self.has_run = True
         self.runnable()
 
+class CopyRights(BaseModel):
+    "array of Copyright Object"
+    text: str
+    type: str
+    
+class Restrictions(BaseModel):
+    reson: str   
 
-class Image:
-    """Models the Image object within the album structure."""
-    __slots__ = ['url', 'height', 'width']
+class Followers(BaseModel):
+    href: Optional[str]=None
+    total: int
 
-    def __init__(self, data: Dict[str, Any]):
-        self.url: str = data.get('url', '')
-        self.height: Optional[int] = data.get('height')
-        self.width: Optional[int] = data.get('width')
-
-class Artist:
-    """Models a simplified Artist object (used in both album and track level)."""
-    __slots__ = ['id', 'name', 'genres', 'uri', 'href', 'external_urls']
-
-    def __init__(self, data: dict):
-        # Initialize attributes from the input dictionary data
-        self.id = data.get('id')
-        self.name = data.get('name')
-        self.genres = data.get('genres', []) # Genres might be missing in some API contexts
-        self.uri = data.get('uri')
-        self.href = data.get('href')
-        self.external_urls = data.get('external_urls', {})
-
-    def __str__(self):
-        return self.name
-    def __str__(self):
-        return self.uri
-
-class Album:
-    """Models the Album object within the Track structure."""
-    __slots__ = ['album_type', 'total_tracks', 'id', 'name', 'release_date', 
-                 'uri', 'artists', 'images']
-
-    def __init__(self, data: Dict[str, Any]):
-        self.album_type: str = data.get('album_type', '')
-        self.total_tracks: int = data.get('total_tracks', 0)
-        self.id: str = data.get('id', '')
-        self.name: str = data.get('name', '')
-        self.release_date: str = data.get('release_date', '')
-        self.uri: str = data.get('uri', '')
+class ExternalIds(BaseModel):
+    """Models the Spotify API ExternalIds object."""
+    isrc: Optional[str] = Field(None, description="International Standard Recording Code")
+    ean: Optional[str] = Field(None, description="International Article Number")
+    upc: Optional[str] = Field(None, description="Universal Product Code")   
         
-        # Initialize nested lists of objects
-        self.images: List[Image] = [Image(img) for img in data.get('images', [])]
-        self.artists: List[Artist] = [Artist(art) for art in data.get('artists', [])]
+class ExternalUrls(BaseModel):
+    """Models the Spotify API ExternalUrls object."""
+    spotify: str
+            
+class Images(BaseModel):
+    url: str
+    height: Optional[int]=None
+    width: Optional[int]=None
+    
+class Disallows(BaseModel):
+    """Models the Spotify API Disallows object within actions."""
+    interrupting_playback: Optional[bool] = None
+    pausing: Optional[bool] = None
+    resuming: Optional[bool] = None
+    seeking: Optional[bool] = None
+    skipping_next: Optional[bool] = None
+    skipping_prev: Optional[bool] = None
+    toggling_repeat_context: Optional[bool] = None
+    toggling_shuffle: Optional[bool] = None
+    toggling_repeat_track: Optional[bool] = None
+    transferring_playback: Optional[bool] = None
+    
+class Actions(BaseModel):
+    """Models the Spotify API Actions object."""
+    disallows: Disallows = Field(default_factory=Disallows) # Use default_factory for mutable defaults   
 
-# --- Main Track Class ---
+class Artist(BaseModel):
+    """An Artist"""
+    external_urls: dict[str,str]
+    followers: Optional[Followers] = None
+    genres: Optional[List[str]] = Field(default_factory=list)
+    href: HttpUrl
+    id: str
+    images: Optional[List[Images]] = None
+    name: str
+    popularity: Optional[int] = None
+    type: str
+    uri: str    
+    
+# class Artists(BaseModel):
+#     """array of SimplifiedArtistObject"""
+#     external_urls: dict[str,str]
+#     href: str
+#     id: str
+#     name: str
+#     type: str
+#     uri: str
 
-class Track:
+class LinkFrom(BaseModel):
+    external_urls: dict[str,str]
+    href:str
+    id:str
+    type:str
+    uri:str
+    
+class Items(BaseModel):
+    artists: Artist
+    available_markets: List[str] 
+    disc_number: int
+    duration_ms: int    
+    explicit: bool
+    external_urls: dict[str,str]
+    href: str
+    id: str
+    is_playable: bool
+    linked_from: LinkFrom
+    restrictions: Restrictions
+    name:str
+    preview_url:str
+     
+class Tracks(BaseModel):
+    href: str
+    limit: int
+    next: Optional[str]=None
+    offset: int
+    previous:Optional[str]=None
+    total: int
+    items: Items      
+
+class Album(BaseModel):
+    """Models the Album object within the Track structure."""
+    album_type: str
+    total_tracks: int
+    available_markets: Optional[List[str]] = None 
+    external_urls: dict[str,str]   
+    href: str
+    id: str
+    images: List[Images]
+    name: str
+    release_date: str
+    release_date_precision: str
+    restrictions: Optional[Restrictions] = None
+    artists: List[Artist]
+    tracks: Optional[Tracks] = None
+    copyrights: Optional[List[CopyRights]] = None
+    external_ids: Optional[ExternalIds] = None
+    label: Optional[str] = None
+    popularity: Optional[int] = None
+
+    type: str
+    uri: str
+    genres: List[str] = Field(
+        default_factory=list,
+        description="Deprecated: The array is always empty.",
+        json_schema_extra={"deprecated": True}
+    )
+    label: str
+    popularity: int
+
+class Context(BaseModel):
+        type: Optional[str] = None
+        href: Optional[str] = None
+        url: Optional[str] = None
+        external_urls: dict[str,str]
+  
+class Track(BaseModel):
     """
     Models the main Spotify API Track object provided in the schema.
     """
-    __slots__ = ['id', 'name', 'uri', 'duration_ms', 'explicit', 
-                 'disc_number', 'track_number', 'popularity', 
-                 'is_local', 'album', 'artists', 'preview_url']
+    album: Optional[Album] = None
+    artists: Optional[List[Artist]] = None
+    available_markets: Optional[List[str]] = None
+    disc_number: Optional[int] = None
+    duration_ms:int
+    explicit:bool
+    external_ids: Optional[ExternalIds] = None
+    external_urls:dict[str,str]
+    href:str
+    id:str
+    is_playable: Optional[bool] = None
+    linked_from: Optional[dict] = None
+    restrictions: Optional[Restrictions] = None
+    name:str
+    popularity: Optional[int] = None
+    preview_url:Optional[str]=None
+    track_number: Optional[int] = None
+    type:str
+    uri:str
+    is_local: Optional[bool] = None
+    
+class Show(BaseModel):
+    available_markets: List[str]
+    copyrights:CopyRights
+    description:str
+    html_description:str
+    explicit:bool
+    external_urls:dict[str,str]
+    href:str
+    id:str
+    images:Images
+    is_externally_hosted:bool
+    languages:List[str]
+    media_type:str
+    name:str
+    publisher:str
+    type:str
+    uri:str
+    total_episodes:int
 
-    def __init__(self, data: Dict[str, Any]):
-        self.id: str = data.get('id', '')
-        self.name: str = data.get('name', '')
-        self.uri: str = data.get('uri', '')
-        self.duration_ms: int = data.get('duration_ms', 0)
-        self.explicit: bool = data.get('explicit', False)
-        self.disc_number: int = data.get('disc_number', 0)
-        self.track_number: int = data.get('track_number', 0)
-        self.popularity: int = data.get('popularity', 0)
-        self.is_local: bool = data.get('is_local', False)
-        self.preview_url: Optional[str] = data.get('preview_url')
-        
-        # Initialize nested objects
-        album_data = data.get('album', {})
-        self.album: Optional[Album] = Album(album_data) if album_data else None
-        
-        self.artists: List[Artist] = [Artist(art) for art in data.get('artists', [])]
-        
-    def __str__(self):
-        artist_names = ", ".join([artist.name for artist in self.artists])
-        return f'"{self.name}" by {artist_names} (Album: {self.album.name if self.album else "N/A"})'
+    
+class Episode(BaseModel):
+    """
+    Placeholder for a Spotify API Episode object. 
+    Define its __slots__ and __init__ here when you have the data structure.
+    """
+    audio_preview_url: Optional[str] = None
+    description: Optional[str] = None
+    html_description: Optional[str] = None
+    duration_ms:int
+    explicit:bool
+    external_urls:dict[str,str]
+    href:str
+    id:str
+    images: Optional[List[Images]] = None
+    is_externally_hosted: Optional[bool] = None
+    is_playable: Optional[bool] = None
+    language: Optional[str] = None
+    languages: Optional[List[str]] = None
+    name:str
+    release_date:str
+    release_date: Optional[str] = None
+    release_date_precision: Optional[str] = None
+    type:str
+    uri:str
+    restrictions: Optional[Restrictions] = None
+    show: Optional[Show] = None
+
+class Device(BaseModel):
+    id:str
+    is_active:bool
+    is_private_session:bool
+    is_restricted:bool
+    name:str
+    type:str
+    volume_percent: int
+    supports_volume:bool
+    
+class GetPlaybackState(BaseModel):
+    device:Device
+    repeat_state:str
+    shuffle_state:bool
+    context: Optional[Context] = None
+    timestamp:int
+    progress_ms:int
+    is_playing: bool
+    item: Track | Episode | None = None
+    currently_playing_type:str
+    actions:Actions

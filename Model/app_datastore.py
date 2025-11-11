@@ -1,8 +1,8 @@
 # app_datastore.py
 import logging
 import Model.datastore # Assuming this handles the raw Redis connection
-from Model.domain_objects import UserDevice,NowPlayingInfo # Import the objects defined above
-
+from Model.domain_objects import UserDevice,NowPlayingInfo,GetPlaybackState # Import the objects defined above
+from Constants.constants import CACHE_KEY_PLAYBACK_STATE
 logger = logging.getLogger(__name__)
 
 class AppDatastore:
@@ -21,6 +21,15 @@ class AppDatastore:
     def get_artist_count(self):
         """Retrieves the count of saved artists from the Redis datastore."""
         return self._redis_datastore.get_artist_count()
+    
+    def set_playback_state(self,key: str,state_model: GetPlaybackState,cache_ttl: int):
+        """Sets the playback state"""
+        json_data = state_model.model_dump_json()
+        self._redis_datastore.set_playback_state(key,json_data,cache_ttl)
+    
+    def get_playback_state(self):
+        """Retrieves the playback state"""
+        return self._redis_datastore.get_playback_state(self)
     
     def set_artist(self, index, artist_object): # Use set_artist
         self._redis_datastore.set_artist(index, artist_object)
@@ -78,6 +87,5 @@ class AppDatastore:
         
     def get_active_device_from_cache(self):
         return self._redis_datastore.get_active_device_from_cache()
-        
-# Instantiate the DATASTORE once as a singleton
+    
 DATASTORE = AppDatastore()

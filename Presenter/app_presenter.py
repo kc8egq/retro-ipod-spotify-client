@@ -297,15 +297,10 @@ class AppPresenter:
     def load_initial_data_cache(self):
         """Loads necessary data into the cache asynchronously on startup."""
         logger.info("Starting initial data cache load...")
-        
-        # Example: Load artists and albums immediately
-        # These methods within DATASTORE/SPOTIFY_SERVICE should ideally handle
-        # fetching and caching the data.
-        SPOTIFY_SERVICE.fetch_followed_artists_and_cache()
-        #SPOTIFY_SERVICE.fetch_followed_albums_and_cache()
-        SPOTIFY_SERVICE.fetch_user_playlists_and_cache()
-        
 
+        SPOTIFY_SERVICE.fetching_playback_state_and_cache()
+        SPOTIFY_SERVICE.fetch_followed_artists_and_cache()
+        SPOTIFY_SERVICE.fetch_user_playlists_and_cache()    
         
         logger.info("Finished initial data cache load.")
         

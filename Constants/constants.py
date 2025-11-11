@@ -47,3 +47,9 @@ SPOTIFY_SCOPE = (
 
 PAGE_SIZE = 50
 COUNTRY_CODES = ['AD', 'AR', 'AU', 'AT', 'BE', 'BO', 'BR', 'BG', 'CA', 'CL', 'CO', 'CR', 'CY', 'CZ', 'DK', 'DO', 'EC', 'SV', 'EE', 'FI', 'FR', 'DE', 'GR', 'GT', 'HN', 'HK', 'HU', 'IS', 'ID', 'IE', 'IT', 'JP', 'LV', 'LI', 'LT', 'LU', 'MY', 'MT', 'MX', 'MC', 'NL', 'NZ', 'NI', 'NO', 'PA', 'PY', 'PE', 'PH', 'PL', 'PT', 'SG', 'ES', 'SK', 'SE', 'CH', 'TW', 'TR', 'GB', 'US', 'UY']
+
+CACHE_KEY_PLAYBACK_STATE = "user:playback_state:"
+CACHE_KEY_ARTIST = "artist"
+# Set a Time-To-Live (TTL) for the cache entry (e.g., 5 minutes in seconds)
+# This prevents stale data from persisting forever if the webhook fails.
+CACHE_TTL_SECONDS = 300 

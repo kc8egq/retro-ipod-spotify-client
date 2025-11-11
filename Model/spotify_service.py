@@ -10,7 +10,8 @@ from spotipy.oauth2 import SpotifyPKCE
 from Model.domain_objects import * 
 from Model.app_datastore import DATASTORE 
 logger = logging.getLogger(__name__)
-from Constants.constants import PAGE_SIZE
+from Constants.constants import PAGE_SIZE,CACHE_KEY_PLAYBACK_STATE,COUNTRY_CODES
+from Model.domain_objects import GetPlaybackState
 # Note: FileCacheHandler class definition needs to be here or imported 
 # if it's used to instantiate TOKEN_CACHE elsewhere.
 class FileCacheHandler(CacheHandler):
@@ -355,7 +356,7 @@ class SpotifyService:
                     for idx, item in enumerate(results['artists']['items']):
                         total_index = idx + offset 
                         
-                        artist_object = Artist(item) 
+                        artist_object = Artist(**item) 
                         DATASTORE.set_artist(total_index, artist_object)
 
                     offset += PAGE_SIZE
@@ -374,23 +375,15 @@ class SpotifyService:
                 
             logger.info(f"Followed Artists fetched: {DATASTORE.get_artist_count()}")
 
-    def update_now_playing_state(self):
+    def fetching_playback_state_and_cache(self):
         """Fetches the current playback state and updates the DATASTORE."""
-        current_playback = self.sp.current_playback()
-        if current_playback and current_playback['is_playing']:
-            track = current_playback['item']
-            # Create a local domain object with all necessary info
-            now_playing_info = NowPlayingInfo(
-                title=track['name'],
-                artist=track['artists'][0]['name'], # Simplified, might need more logic
-                album=track['album']['name'],
-                uri=track['uri'],
-                is_playing=False,
-                progress_ms=0,
-                duration_ms=0
-            )
-            DATASTORE.now_playing = now_playing_info
-            logger.info(f"DATASTORE.now_playing updated to: {now_playing_info.title}")
+        logger.info("Fetching Now Playing and caching locally.")
+        raw_playback_data = self.sp.current_playback('US','episode')
+        
+        playback_state_model = GetPlaybackState.model_validate(raw_playback_data)
+        if playback_state_model.currently_playing_type is not None and len(playback_state_model.currently_playing_type.strip()) > 0:         
+            DATASTORE.set_playback_state(CACHE_KEY_PLAYBACK_STATE,playback_state_model,playback_state_model.item.duration_ms)
         else:
-            DATASTORE.now_playing = None
-            logger.info("Playback stopped or nothing is playing.")
+            logger.warning(f"The playback type {playback_state_model.currently_playing_type} is funky.")
+                        
+        logger.info(f"Now Playback State cached.")

@@ -49,7 +49,8 @@ class NowPlayingRendering(Rendering):
         if self.after_id:
             self.app.after_cancel(self.after_id)
         self.callback(DATASTORE.now_playing)
-        self.after_id = self.app.after(500, lambda: self.refresh())
+        logger.debug("REFRESHING Now Rendinerg")
+        self.after_id = self.app.after(1000, lambda: self.refresh())
 
     def unsubscribe(self):
         super().unsubscribe()
