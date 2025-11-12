@@ -7,7 +7,6 @@ from Constants.constants import MENU_PAGE_SIZE,SPOT_BLACK,LARGEFONT,SPOT_GREEN,D
 import platform 
 from Presenter.view_interface import ISpotifyView 
 from Model.domain_objects import NowPlayingInfo
-
 logger = logging.getLogger(__name__)
        
 class Marquee(tk.Canvas):

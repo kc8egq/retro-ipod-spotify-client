@@ -332,5 +332,5 @@ class Datastore():
     def set_playback_state(self,key,json_data,cache_ttl):
         self.r.set(key, json_data, ex=cache_ttl)
     
-    def get_playback_state(self):
-        return self.r.get(CACHE_KEY_PLAYBACK_STATE)
+    def get_playback_state(self, key):
+        return self.r.get(key)

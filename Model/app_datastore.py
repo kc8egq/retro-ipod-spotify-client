@@ -22,14 +22,16 @@ class AppDatastore:
         """Retrieves the count of saved artists from the Redis datastore."""
         return self._redis_datastore.get_artist_count()
     
-    def set_playback_state(self,key: str,state_model: GetPlaybackState,cache_ttl: int):
+    def set_playback_state(self, key, state_model, cache_ttl):
+
         """Sets the playback state"""
-        json_data = state_model.model_dump_json()
-        self._redis_datastore.set_playback_state(key,json_data,cache_ttl)
+        #json_data = state_model.model_dump_json()
+        self._redis_datastore.set_playback_state(key, state_model, cache_ttl)
+
     
     def get_playback_state(self):
         """Retrieves the playback state"""
-        return self._redis_datastore.get_playback_state(self)
+        return self._redis_datastore.get_playback_state(CACHE_KEY_PLAYBACK_STATE)
     
     def set_artist(self, index, artist_object): # Use set_artist
         self._redis_datastore.set_artist(index, artist_object)

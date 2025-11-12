@@ -7,12 +7,13 @@ from Model.app_state import SPOTIFY_SERVICE, DATASTORE
 import time
 from Model.system_utils import UP_KEY_CODE,DOWN_KEY_CODE,RIGHT_KEY_CODE,LEFT_KEY_CODE,NEXT_KEY_CODE,PREV_KEY_CODE,PLAY_KEY_CODE
 from Model.system_utils import screen_wake
-from Constants.constants import MENU_PAGE_SIZE, MENU_RENDER_TYPE, NOW_PLAYING_RENDER, SEARCH_RENDER, UDP_IP, UDP_PORT
+from Constants.constants import MENU_PAGE_SIZE, MENU_RENDER_TYPE, NOW_PLAYING_RENDER, SEARCH_RENDER, UDP_IP, UDP_PORT, CACHE_KEY_PLAYBACK_STATE
 logger = logging.getLogger(__name__)
 from View.view import SearchFrame, StartPage, NowPlayingFrame
 from View.view_pages import SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage
 from Model.system_utils import run_async_task
 from Model.domain_objects import UserTrack,UserPlaylist,UserAlbum,NowPlayingInfo,UserDevice
+from Model.playback_service import PlaybackService
     
 class AppPresenter:
     def __init__(self, view: ISpotifyView, app_instance):
@@ -27,7 +28,23 @@ class AppPresenter:
         self.datastore = DATASTORE
         self.spotify_service = SPOTIFY_SERVICE
         self.current_page = None
+        self.playback_service = PlaybackService(SPOTIFY_SERVICE)
 
+    def switch_to_search_view(self):
+        # Import the specific frame ONLY when this method is called
+        from View.view import SearchFrame
+        # ... logic to display SearchFrame ...
+
+    def handle_user_login_success(self):
+        # Import the specific page only when needed
+        from View.view import StartPage
+        # ... logic to switch to StartPage ...
+        
+    def get_now_playing(self):
+        # You may need NowPlayingFrame here, so import it here
+        from View.view import NowPlayingFrame
+        
+        
     def on_app_start(self):
         """
         Initiates the application's starting sequence. 
@@ -298,13 +315,16 @@ class AppPresenter:
         """Loads necessary data into the cache asynchronously on startup."""
         logger.info("Starting initial data cache load...")
 
-        SPOTIFY_SERVICE.fetching_playback_state_and_cache()
+        cached_model = self.playback_service.fetch_and_cache_current_state()
+        logger.info(f"CachedModel: {cached_model.is_playing}")
+        #SPOTIFY_SERVICE.fetching_playback_state_and_cache()
         SPOTIFY_SERVICE.fetch_followed_artists_and_cache()
         SPOTIFY_SERVICE.fetch_user_playlists_and_cache()    
         
         logger.info("Finished initial data cache load.")
         
     def get_now_playing(self):
+        DATASTORE.get_playback_state()
         if not SPOTIFY_SERVICE.sp.current_user_playing_track():
             NowPlayingInfo.set_error("Nothing currently playing on Spotify. Start music to connect.") 
             return
@@ -333,6 +353,7 @@ class AppPresenter:
         """Fetches and updates the 'now playing' information."""
         logger.info("Running periodic now playing update.")
         self.get_now_playing()
+        #self.get_playback_state(self)
         
         self.app_instance.after(15000, self.periodic_now_playing_update)    
 
@@ -454,4 +475,7 @@ class AppPresenter:
                 device['is_restricted'], device['name'], device['type'],
                 device['volume_percent'], device['supports_volume']
             )
-            DATASTORE.set_user_device(device_object)
+            DATASTORE.set_user_device(device_object)       
+
+    def get_playback_state(self):
+        DATASTORE.get_playback_state(self)
