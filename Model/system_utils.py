@@ -60,6 +60,6 @@ def run_async_task(task_func, callback_func=None):
             if callback_func:
                 callback_func(None)
 
-    thread = threading.Thread(target=run_and_callback)
+    thread = threading.Thread(target=run_and_callback, daemon=True)
     thread.daemon = True # Allows program to exit even if thread is running
     thread.start()

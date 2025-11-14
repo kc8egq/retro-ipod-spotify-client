@@ -1,4 +1,6 @@
 import logging
+import os
+import sys
 import tkinter as tk
 from PIL import ImageTk, Image
 import time
@@ -8,27 +10,39 @@ import platform
 from Presenter.view_interface import ISpotifyView 
 from Model.domain_objects import NowPlayingInfo
 logger = logging.getLogger(__name__)
-       
+from Model.domain_objects import GetPlaybackState 
+from datetime import timedelta
+import time      
 class Marquee(tk.Canvas):
     def __init__(self, parent, text, margin=2, borderwidth=0, relief='flat', fps=24):
         tk.Canvas.__init__(self, parent, highlightthickness=0, borderwidth=borderwidth, relief=relief, background=SPOT_BLACK)
         self.fps = fps
         self.margin = margin
         self.borderwidth = borderwidth
-        # start by drawing the text off screen, then asking the canvas
-        # how much space we need. Use that to compute the initial size
-        # of the canvas. 
         self.saved_text = text
         self.text = self.create_text(0, -1000, text=text, font=LARGEFONT, fill=SPOT_GREEN, anchor="w", tags=("text",))
+        
+        # We must configure geometry before we can use self.bbox reliably
         (x0, y0, x1, y1) = self.bbox("text")
         self.width = (x1 - x0) + (2*margin) + (2*borderwidth)
         self.height = (y1 - y0) + (2*margin) + (2*borderwidth)
         self.configure(width=self.width, height=self.height)
+        
         self.reset = True
         self.pause_ctr = 100
         self.after_id = None
-        self.redraw()
+        
+        # ----------------------------------------------------
+        # FIX: Defer the initial redraw call until Tcl is ready
+        # ----------------------------------------------------
+        self.after(0, self.redraw) 
 
+    def stop(self):
+        if self.after_id:
+            self.after_cancel(self.after_id)
+            self.after_id = None
+            print("Marquee animation stopped.")
+            
     def set_text(self, text):
         if (self.saved_text == text):
             return
@@ -68,10 +82,12 @@ class Marquee(tk.Canvas):
         else:
             self.move("text", -2, 0)
         self.after_id = self.after(int(1000/self.fps), self.redraw)
+
    
 class SearchFrame(tk.Frame): 
     def __init__(self, parent, controller):  
         tk.Frame.__init__(self, parent) 
+        self._update_id = None 
         self.configure(bg=SPOT_BLACK)
         self.header_label = tk.Label(self, text ="Search", font = LARGEFONT, background=SPOT_BLACK, foreground=SPOT_GREEN) 
         self.header_label.grid(sticky='we', padx=(0, 10))
@@ -97,10 +113,24 @@ class SearchFrame(tk.Frame):
         self.letter_label.configure(text=active_char)
         loading_text = "Loading..." if loading else ""
         self.loading_label.configure(text=loading_text)
-        
-class NowPlayingFrame(tk.Frame): 
-    def __init__(self, parent, controller):  
+
+    def start_updates(self):
+        # Starts the loop
+        # ... logic ...
+        self._update_id = self.after(1000, self.start_updates)
+
+    def stop_updates(self):
+        """Cancels any pending after() calls."""
+        if self._update_id:
+            self.after_cancel(self._update_id)
+            self._update_id = None
+                    
+class NowPlayingFrame(tk.Frame,ISpotifyView): 
+    def __init__(self, parent, presenter):  
         tk.Frame.__init__(self, parent) 
+        self._update_id = None
+        self.presenter = presenter
+        self._update_id = None
         self.inflated = False
         self.active = False
         self.update_time = False
@@ -135,80 +165,157 @@ class NowPlayingFrame(tk.Frame):
         self.remaining_time.grid(row=0, column=1, sticky ="ne", padx = int(60 * SCALE))
         self.cached_album = None
         self.cached_artist = None
+        self.track_label = Marquee(contentFrame, text="")
+        self.track_label.grid(row=1, column=0,sticky ="we", padx=(30, 50))
+
+    def start_updates(self):
+        # Example function that runs every 1000ms
+        self.update_track_info() 
+        self._update_id = self.after(1000, self.start_updates)
+
+    def stop_updates(self):
+        """Cancels any pending after() calls and stops child widgets."""
+        if self._update_id:
+            self.after_cancel(self._update_id)
+            self._update_id = None
         
+        # Stop the Marquee's internal animation loop
+        if self.track_label and hasattr(self.track_label, 'stop'):
+            self.track_label.stop()     
+
+    def update_track_info(self):
+        # This method likely calls the presenter to fetch the *latest* info
+        self.presenter.update_playback_info()  
+                
+    def display_playback_state(self, playback_info: GetPlaybackState):
+        """
+        Presents the retrieved playback state data in the UI using the Pydantic model.
+        This is the concrete implementation of the ISpotifyView interface.
+        """
+        logger.info(f"PLAY: {playback_info}")
+        logger.info("Joe Boo Say: display_playback_state called")
+        self.update_idletasks() 
+
+        if playback_info is None or playback_info.item is None:
+            logger.info("Playback info or item is None. Skipping display update.")
+            self.header_label.config(text="No Track Info")
+            # You should also clear other labels here if necessary
+            # self.artist_label.config(text="")
+            # ... etc
+            return # Exit the function gracefully
+        header_text = "Yo! Now Playing"
+        logger.info(f"PLAYBACK: {playback_info.item}")
+        if playback_info and playback_info.item:
+            input_type = playback_info.item.type
+            logger.info(f"INPUT TYPE: {input_type}")
+            if input_type == 'episode':
+                logger.info("Processing episode.")
+                logger.info(f"Episode name: {playback_info.item.name}.")
+                header_text = "Podcast Episode"
+                
+            elif input_type == 'track':
+                logger.info("Processing track.")
+                header_text = "Music Track"
+                
+            elif input_type == 'ad':
+                logger.info("Processing ad")
+                header_text = "Advertisement"
+            else:
+                logger.error("Unknown playback type.")
+        self.header_label.config(text=header_text)
+        logger.info(f"Header label updated to: {header_text}")  
+
+
+
+            
     def update_now_playing(self, now_playing):
         if not self.inflated:
-            # ... [UI inflation logic omitted for brevity, looks fine] ...
-            parent_width = self.winfo_width()
-            if parent_width > 2:
-                self.midpoint = (parent_width / 2) - 40
-                self.progress_width = self.frame_img.width()
-                self.progress_start_x = self.midpoint - self.progress_width / 2
-                # Use appropriate height value instead of int(72 * SCALE) if needed
-                self.progress = self.progress_frame.create_rectangle(self.progress_start_x, 0, self.midpoint, 5, fill=SPOT_GREEN) 
-                self.progress_frame.create_image(self.midpoint, (self.frame_img.height() - 1)/2, image=self.frame_img)
-                self.inflated = True
+            pass
         
-        # Ensure the 'now_playing' instance actually has data
-        if not now_playing:
+        if now_playing is None or now_playing.item is None:
             return
 
-        # --- NEW LOGIC: Check for error message first ---
-        if now_playing.error_message and now_playing.error_message.strip():
-            # Display the error message in the main track label
+        # Check for error message first (assuming your Pydantic model might have this)
+        if hasattr(now_playing, 'error_message') and now_playing.error_message and now_playing.error_message.strip():
             self.track_label.set_text(now_playing.error_message)
-            # Clear other labels
             self.artist_label.configure(text="")
             self.album_label.configure(text="")
-            self.cached_artist = None
-            self.cached_album = None
-            return # Stop processing normal track info
+            return 
 
-        # --- OLD LOGIC (modified to use the 'now_playing' instance) ---
+        # --- Initialize variables album and artist to a default value before the if blocks ---
+        album = None
+        artist = None
 
-        # FIX: Use 'now_playing.name' instead of 'NowPlayingInfo.name'
-        self.track_label.set_text(now_playing.name) 
+        if now_playing.item:
+            self.track_label.set_text(now_playing.item.name) 
+        
+            if hasattr(now_playing.item, 'artists') and now_playing.item.artists:
+                # Note: now_playing.item.artists is likely a list, so you need the first item [0]
+                artist = now_playing.item.artists[0].name 
+                if self.cached_artist != artist:
+                    truncd_artist = artist if len(artist) < 20 else artist[0:17] + "..."
+                    self.artist_label.configure(text=truncd_artist) 
+                    self.cached_artist = artist
+            else:
+                self.artist_label.configure(text="")
 
-        # FIX: Use 'now_playing.artist' instead of 'NowPlayingInfo.artist'
-        artist = now_playing.artist
-        if self.cached_artist != artist:
-            truncd_artist = artist if len(artist) < 20 else artist[0:17] + "..."
-            # This line was likely missing the 'text=' argument in your original snippet?
-            self.artist_label.configure(text=truncd_artist) 
-            self.cached_artist = artist
+            if hasattr(now_playing.item, 'album') and now_playing.item.album:
+                album = now_playing.item.album.name
+            else:
+                self.album_label.configure(text="")
 
-        # FIX: Use 'now_playing.album' instead of 'NowPlayingInfo.album'
-        album = now_playing.album
+        else:
+            self.track_label.set_text("No Track Information Available")
+            self.artist_label.configure(text="")
+            self.album_label.configure(text="")
+
+        # --- Use the local 'album' variable here safely ---
         if self.cached_album != album:
-            truncd_album = album if len(album) < 20 else album[0:17] + "..."
-            # This line was likely missing the 'text=' argument in your original snippet?
-            self.album_label.configure(text=truncd_album) 
+            # Check if album is not None before stripping/truncating
+            if album:
+                truncd_album = album if len(album) < 20 else album[0:17] + "..."
+                self.album_label.configure(text=truncd_album) 
+            else:
+                self.album_label.configure(text="") # Ensure the label is cleared if album is None
+
             self.cached_album = album
-        context_name = NowPlayingInfo.context_name
-        truncd_context = context_name if context_name else "Now Playing"
-        truncd_context = truncd_context if len(truncd_context) < 20 else truncd_context[0:17] + "..."
-        self.header_label.configure(text=truncd_context)
-        update_delta = 0 if NowPlayingInfo.is_playing else (time.time() - NowPlayingInfo.timestamp) * 1000.0
-        adjusted_progress_ms = NowPlayingInfo.progress + update_delta
-        adjusted_remaining_ms = max(0, NowPlayingInfo.duration - adjusted_progress_ms)
+            
+        # --- Replace remaining static NowPlayingInfo calls with dynamic 'now_playing' data ---
+
+        # context_name = (f"{now_playing.context.type} Now Playing") if now_playing.context else "Now Playing"
+        
+        # truncd_context = context_name if len(context_name) < 20 else context_name[0:17] + "..."
+        # self.header_label.configure(text=truncd_context)
+
+        # Use actual Pydantic fields: progress_ms, duration_ms, is_playing
+        # Adjusted timestamp logic: Spotify timestamps are UTC milliseconds
+        update_delta = 0 if now_playing.is_playing else (time.time() - now_playing.timestamp/1000) * 1000.0
+        adjusted_progress_ms = now_playing.progress_ms + update_delta 
+        adjusted_remaining_ms = max(0, now_playing.item.duration_ms - adjusted_progress_ms) # Use item.duration_ms
+
         if self.update_time:
-            progress_txt = ":".join(str(timedelta(milliseconds=adjusted_progress_ms)).split('.')[0].split(':')[1:3])
-            remaining_txt = "-" + ":".join(str(timedelta(milliseconds=adjusted_remaining_ms)).split('.')[0].split(':')[1:3])
+            # String formatting for time needs to handle floating point milliseconds correctly
+            total_seconds_progress = int(adjusted_progress_ms / 1000)
+            minutes, seconds = divmod(total_seconds_progress, 60)
+            progress_txt = f"{minutes:02}:{seconds:02}"
+            
+            total_seconds_remaining = int(adjusted_remaining_ms / 1000)
+            minutes_rem, seconds_rem = divmod(total_seconds_remaining, 60)
+            remaining_txt = f"-{minutes_rem:02}:{seconds_rem:02}"
+
             self.elapsed_time.configure(text=progress_txt)
             self.remaining_time.configure(text=remaining_txt)
         self.update_time = not self.update_time
+
         if self.inflated:
-            adjusted_progress_pct = min(1.0, adjusted_progress_ms / NowPlayingInfo.duration)
+            adjusted_progress_pct = min(1.0, adjusted_progress_ms / now_playing.item.duration_ms)
             self.progress_frame.coords(self.progress, self.progress_start_x, 0, self.progress_width * adjusted_progress_pct + self.progress_start_x, int(72 * SCALE))
-        if(NowPlayingInfo.track_index < 0):
-            self.context_label.configure(text="")
-            return
-        context_str = (f"{NowPlayingInfo.track_index}  of {NowPlayingInfo.total_episodes}")
-        self.context_label.configure(text=context_str)
+        
 
 class StartPage(tk.Frame): 
     def __init__(self, parent, controller):  
         tk.Frame.__init__(self, parent) 
+        self._update_id = None
         self.green_arrow_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_grn.png')))
         self.black_arrow_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_blk.png')))
         self.empty_arrow_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_empty.png')))
@@ -259,6 +366,16 @@ class StartPage(tk.Frame):
         listFrame.grid_columnconfigure(0, weight=1)
         # listFrame.grid_columnconfigure(1, weight=1)
     
+    def start_updates(self):
+        # Starts the loop
+        # ... logic ...
+        self._update_id = self.after(1000, self.start_updates)
+
+    def stop_updates(self):
+        """Cancels any pending after() calls."""
+        if self._update_id:
+            self.after_cancel(self._update_id)
+            self._update_id = None
 
     def show_scroll(self, index, total_count):
         scroll_bar_y_rel_size = max(0.9 - (total_count - MENU_PAGE_SIZE) * 0.06, 0.03)
@@ -322,11 +439,22 @@ def flattenAlpha(img):
 
     return img
 
-class tkinterApp(tk.Tk, ISpotifyView): 
+class tkinterApp(tk.Tk): 
       
-    def __init__(self, *args, **kwargs):  
+    def __init__(self, presenter_instance, *args, **kwargs):
+        self.presenter = presenter_instance 
+        
+        # --- FIX 1: Only call Tk init ONCE ---
+        tk.Tk.__init__(self, *args, **kwargs) 
+        
+        self._after_id = None 
+        self._is_closing = False
+        
+        self.protocol("WM_DELETE_WINDOW", self.on_app_close)
+
         global LARGEFONT, MED_FONT, SCALE
-        tk.Tk.__init__(self, *args, **kwargs)
+        # REMOVE: tk.Tk.__init__(self, *args, **kwargs) 
+        
         self.OS_TYPE = platform.system()
         
         if (self.OS_TYPE == 'Darwin'):
@@ -343,35 +471,97 @@ class tkinterApp(tk.Tk, ISpotifyView):
         self.container = tk.Frame(self)   
         self.container.pack(side = "top", fill = "both", expand = True)  
    
+        # NOTE: You instantiate NowPlayingFrame TWICE (once here as self.now_playing_frame, 
+        # and once in the loop below which puts it in self.frames). This is confusing 
+        # but might work if you manage state carefully. 
+        self.now_playing_frame = NowPlayingFrame(parent=self.container, presenter=self.presenter) 
+        self.now_playing_frame.grid(row=0, column=0, sticky="nsew")
+        
         self.container.grid_rowconfigure(0, weight = 1) 
         self.container.grid_columnconfigure(0, weight = 1) 
    
         self.frames = {}   
    
-        # iterating through a tuple consisting 
-        # of the different page layouts 
         for F in (StartPage, NowPlayingFrame, SearchFrame): 
-   
-            # --- FIX 2: Pass self.container to the Frame constructors ---
-            frame = F(self.container, self) 
-   
+            # --- FIX 2: Pass self (the app controller) to frames as well ---
+            frame = F(self.container, self.presenter) # assuming F expects (parent, presenter) 
+            # If F expects (parent, app_instance), adjust here
             self.frames[F] = frame  
-   
             frame.grid(row = 0, column = 0, sticky ="nsew") 
    
         self.show_frame(StartPage) 
+    
+    def on_app_close(self):
+        # Keep the robust os._exit solution as a failsafe
+        if self._is_closing:
+            os._exit(0) 
+
+        self._is_closing = True
+        logger.info("Application shutting down...")
+        
+        if self._after_id:
+            self.after_cancel(self._after_id)
+            self._after_id = None
+            
+        # Ensure all frames are stopped
+        for frame_class in self.frames:
+            frame_instance = self.frames[frame_class]
+            if hasattr(frame_instance, 'stop_updates'):
+                frame_instance.stop_updates()
+                
+        # Call stop_updates on the separately instantiated frame too (if it's different)
+        if hasattr(self.now_playing_frame, 'stop_updates'):
+             self.now_playing_frame.stop_updates()
+             
+        try:
+            self.unbind('<Key>')
+        except tk.TclError:
+            pass
+
+        try:
+            self.destroy() 
+        except tk.TclError:
+            logger.info("TclError caught during destroy(), forcing system exit.")
+        
+        os._exit(0) 
    
-    # to display the current frame passed as 
-    # parameter 
     def show_frame(self, cont): 
-        # --- FIX 3: Reference self.frames ---
         frame = self.frames[cont] 
         frame.tkraise()
         
+        if hasattr(self.presenter, 'set_active_view'):
+            self.presenter.set_active_view(frame) 
+        
+        if cont == NowPlayingFrame:
+            self.presenter.update_playback_info() 
+            if hasattr(frame, 'start_updates'):
+                 frame.start_updates()
+                 
     def set_presenter(self, presenter):
-        """Sets the presenter instance for this view to communicate with."""
         self.presenter = presenter
-    # ... (Add the ISpotifyView interface methods and set_presenter method here) ...
-    # def set_presenter(self, presenter):
-    #     self.presenter = presenter
-    # ... etc ...
+        
+    def inject_test_data(self):
+        """Retrieves cached GetPlaybackState data from the presenter and calls the interface method."""
+        print("Retrieving and injecting actual cached data via display_playback_state...")
+
+        # 1. Retrieve the actual cached object from the Presenter
+        cached_state = self.presenter.get_cached_playback_state()
+        
+        if cached_state and cached_state.item: # Check if data exists and is valid
+            logger.info(f"Found cached track: {cached_state.item.name}")
+            
+            # 2. Call the new interface method directly
+            # This is the test you requested:
+            self.now_playing_frame.display_playback_state(cached_state) 
+            
+            # Since display_playback_state only updates the track name based on your snippet, 
+            # the other labels might remain blank or show old data. You may need 
+            # to add the rest of the updates (artist, album, etc) inside that method.
+
+        else:
+            logger.info("Presenter has no valid GetPlaybackState data cached yet.")
+            # Optional: Display a mock error state if no data is present
+            # self.now_playing_frame.header_label.configure(text="No data cached")
+
+        # Switch frame views automatically to see the result
+        self.show_frame(NowPlayingFrame)

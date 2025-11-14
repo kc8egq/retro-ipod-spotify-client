@@ -2,7 +2,7 @@ import logging
 import os
 from dotenv import load_dotenv
 load_dotenv()
-from Constants.constants import LOG_DIR,LOG_LEVEL,UDP_IP,UDP_PORT
+from Constants.constants import LOG_DIR, LOG_LEVEL, UDP_IP, UDP_PORT
 from View.view_pages import RootPage
 script_filename = os.path.basename(os.path.abspath(__file__))
 log_dirname = os.path.join(LOG_DIR, script_filename.replace('.py', ''))
@@ -32,22 +32,33 @@ logger = logging.getLogger(__name__)
 logger.info("Main application started.")
 
 import socket    
+from select import select 
+
 from View.view import tkinterApp # Main View
 from View.view import SearchFrame, StartPage, NowPlayingFrame
 # Import Presenter
-from Presenter.app_presenter import AppPresenter 
+#from Presenter.app_presenter import AppPresenter 
 # Import Model components (instantiated singletons)
 from Model.app_state import SPOTIFY_SERVICE, DATASTORE 
 from select import select 
 def main():
+    from View.view import tkinterApp 
+    from Presenter.app_presenter import AppPresenter 
+    from Presenter.view_interface import ISpotifyView
     # 1. Initialize the top-level application instance (View)
-    app = tkinterApp() 
+    presenter = AppPresenter(view=None, app_instance=None)
     
     # 2. Initialize the Presenter, linking View and Model
-    presenter = AppPresenter(view=app, app_instance=app)
+    app = tkinterApp(presenter_instance=presenter) 
     
     # 3. Give the View a reference to the Presenter
-    app.set_presenter(presenter)
+    if not hasattr(app, 'now_playing_frame'):
+        raise AttributeError("tkinterApp failed to initialize 'now_playing_frame' in its constructor.")
+    if not isinstance(app.now_playing_frame, ISpotifyView):
+         raise TypeError("app.now_playing_frame must implement ISpotifyView interface.")
+
+    presenter._view = app.now_playing_frame
+    presenter.app_instance = app
 
     # 4. Bind keyboard events to the Presenter's handler
     app.bind('<Key>', presenter.onKeyPress)
@@ -77,7 +88,5 @@ def main():
     app.mainloop()
 
 if __name__ == "__main__":
-    from dotenv import load_dotenv
-    load_dotenv()
     main()
     

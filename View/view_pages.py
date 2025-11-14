@@ -32,23 +32,33 @@ class NowPlayingRendering(Rendering):
     def __init__(self):
         super().__init__(NOW_PLAYING_RENDER)
         self.callback = None
+        self.data_fetch_method = None # Add a new attribute for fetching data
         self.after_id = None
 
-    def subscribe(self, app, callback):
+    def subscribe(self, app, callback, fetch_method):
+        # Pass the method that fetches the data during subscription
         if callback == self.callback:
             return
         new_callback = self.callback is None
         self.callback = callback
         self.app = app
+        self.data_fetch_method = fetch_method # Store the data retrieval method
         if new_callback:
             self.refresh()
 
     def refresh(self):
-        if not self.callback:
+        if not self.callback or not self.data_fetch_method:
             return
         if self.after_id:
             self.app.after_cancel(self.after_id)
-        self.callback(DATASTORE.now_playing)
+        
+        # *** Call the fetch method to get the data object ***
+        # *** The Presenter will provide this method ***
+        data_object = self.data_fetch_method() 
+        
+        # *** Now pass the retrieved data object to the callback ***
+        self.callback(data_object) 
+        
         logger.debug("REFRESHING Now Rendinerg")
         self.after_id = self.app.after(1000, lambda: self.refresh())
 

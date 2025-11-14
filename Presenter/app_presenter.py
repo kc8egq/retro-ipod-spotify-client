@@ -12,12 +12,12 @@ logger = logging.getLogger(__name__)
 from View.view import SearchFrame, StartPage, NowPlayingFrame
 from View.view_pages import SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage
 from Model.system_utils import run_async_task
-from Model.domain_objects import UserTrack,UserPlaylist,UserAlbum,NowPlayingInfo,UserDevice
+from Model.domain_objects import UserTrack,UserPlaylist,UserAlbum,NowPlayingInfo,UserDevice,GetPlaybackState
 from Model.playback_service import PlaybackService
     
 class AppPresenter:
-    def __init__(self, view: ISpotifyView, app_instance):
-        self.view = view
+    def __init__(self, view: ISpotifyView, app_instance =None):
+        self._view = view
         # Initialize instance variables to replace globals
         self.app_instance = app_instance  # Reference to the main TkinterApp instance
         self.current_page = None # Manages the current menu/page logic
@@ -27,8 +27,9 @@ class AppPresenter:
         self.last_button = -1
         self.datastore = DATASTORE
         self.spotify_service = SPOTIFY_SERVICE
-        self.current_page = None
         self.playback_service = PlaybackService(SPOTIFY_SERVICE)
+        self.playback_state = None 
+
 
     def switch_to_search_view(self):
         # Import the specific frame ONLY when this method is called
@@ -190,41 +191,40 @@ class AppPresenter:
 
     def render_now_playing_view(self, now_playing_render):
         self.app_instance.show_frame(NowPlayingFrame)
-        now_playing_render.subscribe(self.app_instance, self.update_now_playing_view)
+        
+        # You MUST pass the third argument 'fetch_method' here
+        now_playing_render.subscribe(
+            self.app_instance, 
+            self.update_now_playing_view,
+            self.get_current_playback_data_for_view # <-- Add this line
+        )
 
     def render(self, render_object):
         """Main rendering orchestrator: switches Tkinter frames."""
-        
-        # Check the type of the current page object to decide which frame to show
         if isinstance(self.current_page, SearchPage):
             self.app_instance.show_frame(SearchFrame) 
             self.update_search_view(render_object.query, render_object.active_char, render_object.loading, render_object.results)        
-        elif isinstance(self.current_page, NowPlayingPage):
-            self.app_instance.show_frame(NowPlayingFrame) # <-- This switches the frame
-            self.render_now_playing_view(render_object)
+        
         elif isinstance(self.current_page, NowPlayingPage):
             self.app_instance.show_frame(NowPlayingFrame) 
+            self.render_now_playing_view(render_object)            
+            self.app_instance.after_cancel(render_object.after_id)             
             
-            # --- THIS IS THE CRITICAL BIT ---
-            # 'render_object' is the NowPlayingRendering instance returned by NowPlayingPage.render()
-            # We call 'subscribe' on it, passing the main Tkinter app instance
-            # and the local Presenter method responsible for updating the UI widgets.
-            
-            self.app_instance.after_cancel(render_object.after_id) # Cancel previous after loop
-            
-            # Assuming 'self.render_now_playing_view' is the function that physically updates Tkinter labels/widgets
-            render_object.subscribe(self.app_instance, self.render_now_playing_view)
-            
+            # --- FIX IS HERE ---
+            # You must pass the third argument 'fetch_method'
+            render_object.subscribe(
+                self.app_instance, 
+                self.render_now_playing_view,
+                self.get_current_playback_data_for_view # <-- Add this line
+            )            
             logger.info("Subscribed to NowPlayingRendering updates.")
+        
         elif isinstance(self.current_page, MenuPage):
-             self.app_instance.show_frame(StartPage) # Assuming StartPage is your generic menu frame
+             self.app_instance.show_frame(StartPage) 
              self.render_menu_view(render_object)
+        
         else:
              logger.warning(f"Unknown page type encountered: {type(self.current_page)}")
-
-
-    # --- Methods for Navigation/Page Logic ---
-    # These replace the global on[Action]Pressed functions
 
     def on_play_pressed(self):
         self.current_page.nav_play()
@@ -477,5 +477,101 @@ class AppPresenter:
             )
             DATASTORE.set_user_device(device_object)       
 
-    def get_playback_state(self):
-        DATASTORE.get_playback_state(self)
+    # def get_playback_state(self):
+    #     DATASTORE.get_playback_state(self)
+        
+    def update_playback_info(self):
+        """Coordinates getting data from the datastore/model and updating the view."""
+        
+        # Assuming get_playback_state() returns a JSON string or bytes:
+        raw_data = self.datastore.get_playback_state() 
+        
+        if isinstance(raw_data, bytes):
+            # Decode bytes to a string if necessary
+            raw_data = raw_data.decode('utf-8')
+        
+        try:
+            # Pydantic model instantiation parses the data into an object
+            playback_state_data: GetPlaybackState = GetPlaybackState.model_validate_json(raw_data)
+            
+            # Now pass the correct Pydantic object to the view
+            if self._view:
+                self._view.display_playback_state(playback_state_data) 
+                # *** Added this line earlier to fix flow ***
+                self.update_now_playing_view(playback_state_data) 
+
+                self.playback_state = playback_state_data # Update your presenter's cache with the valid model
+                
+        except Exception as e:
+            # Handle cases where parsing fails
+            logger.error(f"Failed to parse playback state data: {e}") 
+            
+            
+    # This is the callback method passed to NowPlayingRendering.subscribe()
+    # It receives the data object from the refresh cycle in view_pages.py
+    def update_now_playing_view(self, now_playing_data_object):
+        """
+        Receives the playback state object via the Rendering callback loop 
+        and pushes it to the specific Tkinter frame view methods.
+        """
+        
+        # 1. Locate the specific Tkinter Frame instance
+        frame = self.app_instance.frames.get(NowPlayingFrame)
+        if frame is None:
+            return
+
+        # 2. Pass the data object to the frame's update methods
+        # Note: You can call both if needed, or just one that does both UI updates
+        frame.update_now_playing(now_playing_data_object)
+        frame.display_playback_state(now_playing_data_object)
+
+
+    # The method to subscribe to updates (from a previous answer)
+    def setup_now_playing_updates(self):
+        # Assuming you have an instance of NowPlayingRendering called 'self.now_playing_renderer'
+        # We need a data fetching method for the callback loop to use
+        
+        def fetch_cached_state():
+            """Returns the last known good state cached in the presenter."""
+            # This prevents the view from calling the datastore directly
+            return self.playback_state
+
+        self.now_playing_renderer.subscribe(
+            app=self.app_instance, 
+            callback=self.update_now_playing_view, 
+            fetch_method=fetch_cached_state # Pass this function to the view's refresh loop
+        )
+    # This method is what the view's refresh loop will call
+    def get_current_playback_data_for_view(self):
+        """Returns the last known good state cached in the presenter."""
+        # This prevents the view from calling the datastore directly
+        return self.playback_state # Return the Pydantic object instance
+
+    def update_playback_info(self):
+        """Coordinates getting data from the datastore/model and updating the view."""
+        
+        # Assuming get_playback_state() returns a JSON string or bytes:
+        raw_data = self.datastore.get_playback_state() 
+        
+        if isinstance(raw_data, bytes):
+            # Decode bytes to a string if necessary
+            raw_data = raw_data.decode('utf-8')
+        
+        try:
+            # Pydantic model instantiation parses the data into an object
+            playback_state_data: GetPlaybackState = GetPlaybackState.model_validate_json(raw_data)
+            
+            # Now pass the correct Pydantic object to the view
+            if self._view:
+                # Call the display method immediately with the *new* data
+                self._view.display_playback_state(playback_state_data) 
+                
+                # *** ADD THIS LINE ***
+                # This calls the main UI update callback, which handles updating other labels too
+                self.update_now_playing_view(playback_state_data)
+
+                self.playback_state = playback_state_data # Update your presenter's cache with the valid model
+                
+        except Exception as e:
+            # Handle cases where parsing fails
+            logger.error(f"Failed to parse playback state data: {e}")
