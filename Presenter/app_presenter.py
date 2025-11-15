@@ -408,28 +408,40 @@ class AppPresenter:
     def update_playback_info(self):
         """Coordinates getting data from the datastore/model and updating the view."""
         
-        # Assuming get_playback_state() returns a JSON string or bytes:
+        # Check if we should update from cache instead of datastore
+        if self.playback_state:
+            # *** ADD THIS LOGIC ***
+            # Update the progress in the cached object by 1 second (1000 ms)
+            self.playback_state.progress_ms += 1000
+            
+            # Use the updated cached object for display
+            playback_state_data = self.playback_state 
+            
+            # Pass the *updated cached* object to the view
+            if self._view:
+                self._view.display_playback_state(playback_state_data) 
+                self.update_now_playing_view(playback_state_data)
+            
+            # Return early as we've handled the update via cache increment
+            return 
+
+        # If playback_state is None (first run or stopped state), proceed with fetching from datastore
         raw_data = self.datastore.get_playback_state() 
         
         if isinstance(raw_data, bytes):
-            # Decode bytes to a string if necessary
             raw_data = raw_data.decode('utf-8')
         
         try:
-            # Pydantic model instantiation parses the data into an object
             playback_state_data: GetPlaybackState = GetPlaybackState.model_validate_json(raw_data)
             
-            # Now pass the correct Pydantic object to the view
             if self._view:
                 self._view.display_playback_state(playback_state_data) 
-                # *** Added this line earlier to fix flow ***
-                self.update_now_playing_view(playback_state_data) 
+                self.update_now_playing_view(playback_state_data)
 
-                self.playback_state = playback_state_data # Update your presenter's cache with the valid model
+                self.playback_state = playback_state_data # Update your presenter's cache with the *new*, valid model
                 
         except Exception as e:
-            # Handle cases where parsing fails
-            logger.error(f"Failed to parse playback state data: {e}") 
+            logger.error(f"Failed to parse playback state data: {e}")
             
             
     # This is the callback method passed to NowPlayingRendering.subscribe()
@@ -474,29 +486,41 @@ class AppPresenter:
 
     def update_playback_info(self):
         """Coordinates getting data from the datastore/model and updating the view."""
-        
-        # Assuming get_playback_state() returns a JSON string or bytes:
-        raw_data = self.datastore.get_playback_state() 
-        
-        if isinstance(raw_data, bytes):
-            # Decode bytes to a string if necessary
-            raw_data = raw_data.decode('utf-8')
-        
-        try:
-            # Pydantic model instantiation parses the data into an object
-            playback_state_data: GetPlaybackState = GetPlaybackState.model_validate_json(raw_data)
-            
-            # Now pass the correct Pydantic object to the view
-            if self._view:
-                # Call the display method immediately with the *new* data
-                self._view.display_playback_state(playback_state_data) 
-                
-                # *** ADD THIS LINE ***
-                # This calls the main UI update callback, which handles updating other labels too
-                self.update_now_playing_view(playback_state_data)
 
-                self.playback_state = playback_state_data # Update your presenter's cache with the valid model
-                
-        except Exception as e:
-            # Handle cases where parsing fails
-            logger.error(f"Failed to parse playback state data: {e}")
+        data_source = None
+        
+        if self.playback_state:
+            # STRATEGY 1: Use the existing cached object and increment its progress
+            self.playback_state.progress_ms += 1000
+            playback_state_data = self.playback_state
+            data_source = "Cache"
+            
+        else:
+            # STRATEGY 2: Cache is empty, fetch new data from datastore
+            # Assuming get_playback_state() returns a JSON string or bytes:
+            raw_data = self.datastore.get_playback_state() 
+            
+            if isinstance(raw_data, bytes):
+                raw_data = raw_data.decode('utf-8')
+            
+            try:
+                # Pydantic model instantiation parses the data into an object
+                playback_state_data: GetPlaybackState = GetPlaybackState.model_validate_json(raw_data)
+                self.playback_state = playback_state_data # Initialize the cache
+                data_source = "Datastore"
+
+            except Exception as e:
+                # Handle cases where parsing fails if the datastore provides bad data
+                logger.error(f"Failed to parse playback state data from datastore: {e}")
+                return # Exit if we can't get valid data
+
+        # Now update the view using the playback_state_data obtained from either source
+        if self._view:
+            # Call the display method immediately with the *current* data
+            self._view.display_playback_state(playback_state_data) 
+            
+            # This calls the main UI update callback, which handles updating other labels too
+            self.update_now_playing_view(playback_state_data)
+
+        # Optional: Add a log message to confirm the source of the update for debugging
+        logger.info(f"Playback state updated using {data_source}. New Progress MS: {playback_state_data.progress_ms}")

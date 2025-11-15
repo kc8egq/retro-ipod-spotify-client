@@ -192,8 +192,9 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         Presents the retrieved playback state data in the UI using the Pydantic model.
         This is the concrete implementation of the ISpotifyView interface.
         """
-        logger.info(f"PLAY: {playback_info}")
+        logger.debug(f"PLAY: {playback_info}")
         logger.info("Joe Boo Say: display_playback_state called")
+        logger.info(f"Progress MS:{playback_info.progress_ms}")
         self.update_idletasks() 
 
         if playback_info is None or playback_info.item is None:
