@@ -316,94 +316,20 @@ class AppPresenter:
         logger.info("Starting initial data cache load...")
 
         cached_model = self.playback_service.fetch_and_cache_current_state()
-        logger.info(f"CachedModel: {cached_model.is_playing}")
-        #SPOTIFY_SERVICE.fetching_playback_state_and_cache()
         SPOTIFY_SERVICE.fetch_followed_artists_and_cache()
         SPOTIFY_SERVICE.fetch_user_playlists_and_cache()    
         
         logger.info("Finished initial data cache load.")
-        
-    def get_now_playing(self):
-        DATASTORE.get_playback_state()
-        if not SPOTIFY_SERVICE.sp.current_user_playing_track():
-            NowPlayingInfo.set_error("Nothing currently playing on Spotify. Start music to connect.") 
-            return
-
-        response = SPOTIFY_SERVICE.current_playback(additional_types='episode')
-        if response is None:
-            logger.info("No music is currently playing or API call failed. Response was None.")
-            NowPlayingInfo.set_error("Nothing currently playing on Spotify. Start music to connect.")
-            return
-
-        NowPlayingInfo.set_error(None) 
-        NowPlayingInfo.currently_playing_type = response['currently_playing_type']
-        
-        if (NowPlayingInfo.currently_playing_type == 'episode'):
-            logger.info("Episode Playing Currently")
-            return self.get_now_playing_episode(response = response)
-        elif (NowPlayingInfo.currently_playing_type == 'track'):
-            logger.info("Episode Playing Track")
-            return self.get_now_playing_track(response = response)
-        else:
-            logger.info(f"Unknown media type: {NowPlayingInfo.currently_playing_type}")
-            NowPlayingInfo.set_error(f"Unknown media type: {NowPlayingInfo.currently_playing_type}")
-
     
     def periodic_now_playing_update(self):
         """Fetches and updates the 'now playing' information."""
-        logger.info("Running periodic now playing update.")
-        self.get_now_playing()
-        #self.get_playback_state(self)
-        
+        logger.info("Running periodic now playing update.")        
         self.app_instance.after(15000, self.periodic_now_playing_update)    
-
-        
-
-    def get_now_playing_track(self, response=None):
-        if not response or not response.get('item'):
-            return None
-
-        track = response['item']
-        track_uri = track['uri']
-        artist = track['artists'][0]['name']
-        track = response['item']
-        NowPlayingInfo.title = track['name']
-        NowPlayingInfo.name = track['name']
-        NowPlayingInfo.track_uri = track_uri
-        NowPlayingInfo.artist = artist
-        NowPlayingInfo.album = track['album']['name']
-        NowPlayingInfo.duration = track['duration_ms']
-        NowPlayingInfo.is_playing = response['is_playing']
-        NowPlayingInfo.progress = response['progress_ms']
-        NowPlayingInfo.context_name = None
-        NowPlayingInfo.track_index = -1
-        NowPlayingInfo.timestamp = time.time()
-        NowPlayingInfo.total_episodes = track['album']['total_tracks']
-
-
-    def get_now_playing_episode(self, response = None):
-        logger.info(f"Response: {response['currently_playing_type']}")
-        if(not response or not response['item']):
-            return None
-        episode = response['item']
-        publisher = episode['show']['publisher']
-        NowPlayingInfo.title = episode['show']['name']
-        NowPlayingInfo.name = episode['name']
-        NowPlayingInfo.track_uri = episode['uri']
-        NowPlayingInfo.artist = publisher
-        NowPlayingInfo.album = episode['show']['name']
-        NowPlayingInfo.duration = episode['duration_ms']
-        NowPlayingInfo.is_playing = response['is_playing']
-        NowPlayingInfo.progress = response['progress_ms']
-        NowPlayingInfo.context_name = publisher
-        NowPlayingInfo.track_index = -1
-        NowPlayingInfo.timestamp = time.time()
-        NowPlayingInfo.total_episodes = episode['show']['total_episodes']
     
     def get_playlist(self, id):
         try:
             results = SPOTIFY_SERVICE.playlist(id)
-        except Exception as e: # Catch generic exception just in case SpotifyException isn't imported
+        except Exception as e:
             logger.error(f"Failed to fetch playlist {id}: {e}")
             return None, []
 
@@ -417,7 +343,6 @@ class AppPresenter:
             tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))    
         return (UserPlaylist(results['name'], 0, results['uri'], len(tracks)), tracks)
 
-    # 6. Corrected album retrieval method (ADDED 'self')
     def get_album(self, id):
         results = SPOTIFY_SERVICE.album(id)
         album = results['name']

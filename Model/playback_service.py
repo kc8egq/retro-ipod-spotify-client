@@ -14,13 +14,14 @@ class PlaybackService:
         logger.info("Fetching Now Playing data and caching locally.")
 
         raw_playback_data = self.sp.current_playback(additional_types='episode')
-        
+        logger.debug(f"RAW: {raw_playback_data}")
         if not raw_playback_data:
             logger.info("No active playback detected or raw data is empty.")
             return None
 
         playback_state_model = GetPlaybackState.model_validate(raw_playback_data)
-        
+        logger.debug(f"PLAYBACK: {raw_playback_data}")
+
         # Validation Logic moved here
         if playback_state_model.currently_playing_type is None or not playback_state_model.currently_playing_type.strip():
             logger.warning(f"The playback type {playback_state_model.currently_playing_type} is invalid. Skipping cache.")

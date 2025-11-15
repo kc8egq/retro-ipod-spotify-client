@@ -204,7 +204,6 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
             # ... etc
             return # Exit the function gracefully
         header_text = "Yo! Now Playing"
-        logger.info(f"PLAYBACK: {playback_info.item}")
         if playback_info and playback_info.item:
             input_type = playback_info.item.type
             logger.info(f"INPUT TYPE: {input_type}")
@@ -212,10 +211,12 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
                 logger.info("Processing episode.")
                 logger.info(f"Episode name: {playback_info.item.name}.")
                 header_text = "Podcast Episode"
-                
+                logger.info(f"Show name: {playback_info.item.show.name}.")
+
             elif input_type == 'track':
                 logger.info("Processing track.")
                 header_text = "Music Track"
+                logger.info(f"Artist: {playback_info.item.artists[0].name }")
                 
             elif input_type == 'ad':
                 logger.info("Processing ad")
@@ -252,6 +253,13 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
             if hasattr(now_playing.item, 'artists') and now_playing.item.artists:
                 # Note: now_playing.item.artists is likely a list, so you need the first item [0]
                 artist = now_playing.item.artists[0].name 
+                if self.cached_artist != artist:
+                    truncd_artist = artist if len(artist) < 20 else artist[0:17] + "..."
+                    self.artist_label.configure(text=truncd_artist) 
+                    self.cached_artist = artist
+            elif (now_playing.item,'show'):
+                                   
+                artist = now_playing.item.show.name 
                 if self.cached_artist != artist:
                     truncd_artist = artist if len(artist) < 20 else artist[0:17] + "..."
                     self.artist_label.configure(text=truncd_artist) 

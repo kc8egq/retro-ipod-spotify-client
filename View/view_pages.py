@@ -82,12 +82,13 @@ class NowPlayingPage():
         """Generates the data structure required by the Presenter to display the view."""
         
         # Pull the live data from the shared application state
-        current_track_info = DATASTORE.now_playing
+        # current_track_info = DATASTORE.now_playing
+        # logger.info(f"CURRENT TRACK: {current_track_info}")
+        # if current_track_info:
+        #     logger.info(f"Rendering Now Playing Page for: {current_track_info.title}")
 
-        if current_track_info:
-            logger.info(f"Rendering Now Playing Page for: {current_track_info.title}")
-        else:
-            logger.info("Rendering Now Playing Page: Nothing Playing.")
+        # else:
+        #     logger.info("Rendering Now Playing Page: Nothing Playing.")
         
         # Return the object that the Presenter uses to update the Tkinter widgets
         return self.live_render

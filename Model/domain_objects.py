@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Literal, Optional, Union
 from Constants.constants import NOW_PLAYING_RENDER
 import json
 from typing import Dict, Any, List, Optional, Union
@@ -336,8 +336,6 @@ class Album(BaseModel):
         description="Deprecated: The array is always empty.",
         json_schema_extra={"deprecated": True}
     )
-    label: str
-    popularity: int
 
 class Context(BaseModel):
         type: Optional[str] = None
@@ -369,17 +367,18 @@ class Track(BaseModel):
     type:str
     uri:str
     is_local: Optional[bool] = None
+    type: Literal['track'] = 'track'
     
 class Show(BaseModel):
     available_markets: List[str]
-    copyrights:CopyRights
+    copyrights: List[CopyRights]
     description:str
     html_description:str
     explicit:bool
     external_urls:dict[str,str]
     href:str
     id:str
-    images:Images
+    images: List[Images]
     is_externally_hosted:bool
     languages:List[str]
     media_type:str
@@ -403,7 +402,7 @@ class Episode(BaseModel):
     external_urls:dict[str,str]
     href:str
     id:str
-    images: Optional[List[Images]] = None
+    images: Optional[List[Images]] = None 
     is_externally_hosted: Optional[bool] = None
     is_playable: Optional[bool] = None
     language: Optional[str] = None
@@ -416,6 +415,7 @@ class Episode(BaseModel):
     uri:str
     restrictions: Optional[Restrictions] = None
     show: Optional[Show] = None
+    type: Literal['episode'] = 'episode'
 
 class Device(BaseModel):
     id:str
@@ -435,6 +435,8 @@ class GetPlaybackState(BaseModel):
     timestamp:int
     progress_ms:int
     is_playing: bool
-    item: Track | Episode | None = None
+    #item: Track | Episode | None = None
+    item: Optional[Union[Track, Episode]] = Field(None, discriminator='type')
     currently_playing_type:str
     actions:Actions
+    
