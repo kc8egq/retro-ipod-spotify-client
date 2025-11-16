@@ -148,6 +148,11 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         self.track_label.grid(row=1, column=0,sticky ="we", padx=(30, 50))
         self.progress_frame = tk.Canvas(contentFrame, height=int(72 * SCALE), bg=SPOT_BLACK, highlightthickness=0)
         self.progress_frame.grid(row=4, column=0,sticky ="we", pady=(int(52 * SCALE), 0), padx=(30, 50))
+        self.progress_start_x = 0 # Define this variable somewhere if you haven't
+        self.progress = self.progress_frame.create_rectangle(
+            self.progress_start_x, 0, self.progress_start_x, int(72 * SCALE), 
+            fill=SPOT_GREEN, width=0
+        )
         self.frame_img = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/prog_frame.png')))
         self.time_frame = tk.Canvas(contentFrame, bg=SPOT_BLACK, highlightthickness=0)
         self.time_frame.grid(row=5, column=0,sticky ="we", padx=0, pady=(10, 0))
@@ -160,7 +165,24 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         self.cached_artist = None
         self.track_label = Marquee(contentFrame, text="")
         self.track_label.grid(row=1, column=0,sticky ="we", padx=(30, 50))
+        self.inflated = False 
+        self.progress = None
+        self.create_widgets() # This method must define self.progress, self.progress_frame etc.
+        self.inflated = True 
+    
+    def create_widgets(self):
+        self.progress_width = 375 # Replace 400 with your actual required width
 
+        self.progress_start_x = 0 
+        self.progress = self.progress_frame.create_rectangle(
+            self.progress_start_x, 
+            0, 
+            self.progress_start_x, 
+            int(72 * SCALE), 
+            fill=SPOT_GREEN, 
+            width=0
+        )
+            
     def start_updates(self):
         # Example function that runs every 1000ms
         #self.update_track_info() 
@@ -219,6 +241,8 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         logger.info(f"Header label updated to: {header_text}")  
       
     def update_now_playing(self, now_playing):
+        logger.info(f"DEBUG: update_now_playing called. self.inflated is {self.inflated}") # Add this line
+
         if not self.inflated:
             pass
         
@@ -290,10 +314,18 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
             self.remaining_time.configure(text=remaining_txt)
         self.update_time = not self.update_time
 
-        if self.inflated:
-            adjusted_progress_pct = min(1.0, adjusted_progress_ms / duration_ms)
-            self.progress_frame.coords(self.progress, self.progress_start_x, 0, self.progress_width * adjusted_progress_pct + self.progress_start_x, int(72 * SCALE))
+        adjusted_progress_pct = min(1.0, adjusted_progress_ms / duration_ms)
+        # ^ This value is between 0.0 (0%) and 1.0 (100%)
 
+        if self.inflated:
+            # 2. Use that percentage to calculate the screen coordinates
+            self.progress_frame.coords(
+                self.progress, 
+                self.progress_start_x, 
+                0, 
+                self.progress_width * adjusted_progress_pct + self.progress_start_x, # <-- Calculation here
+                int(72 * SCALE)
+            )
 class StartPage(tk.Frame): 
     def __init__(self, parent, controller):  
         tk.Frame.__init__(self, parent) 

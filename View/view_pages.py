@@ -77,10 +77,23 @@ class NowPlayingPage():
         self.command = command
         self.header = header
         self.is_title = False
-        
+        self.inflated = False
+        #self.bind("<Configure>", self.on_configure) 
         # This line will now work because the class is imported:
         self.live_render = NowPlayingRendering() 
 
+    def on_configure(self, event):
+        if not self.inflated:
+            # Use event.width instead of self.winfo_width() for the binding
+            parent_width = event.width
+            if parent_width > 2:
+                self.midpoint = (parent_width / 2) - 40
+                # ... (rest of your progress bar creation logic) ...
+                self.progress = self.progress_frame.create_rectangle(...)
+                self.inflated = True
+                # Unbind the event if you only want it to run once
+                self.unbind("<Configure>") 
+                
     def render(self):
         """Generates the data structure required by the Presenter to display the view."""
         
