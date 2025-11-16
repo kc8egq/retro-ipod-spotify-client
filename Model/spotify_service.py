@@ -375,24 +375,24 @@ class SpotifyService:
                 
             logger.info(f"Followed Artists fetched: {DATASTORE.get_artist_count()}")
 
-    def fetching_playback_state_and_cache(self):
-        """FetchGqes the current playback state and updates the DATASTORE."""
-        logger.info("Fetchingggggggg Now Playing and caching locally.")
-        # Make sure you are handling the case where current_playback() returns None
-        raw_playback_data = self.sp.current_playback(additional_types='episode')
-        logger.info(f"RAW: {raw_playback_data}")
-        if raw_playback_data is None:
-            logger.info("No playback data currently available.")
-            return
+    # def fetching_playback_state_and_cache(self):
+    #     """FetchGqes the current playback state and updates the DATASTORE."""
+    #     logger.info("Fetchingggggggg Now Playing and caching locally.")
+    #     # Make sure you are handling the case where current_playback() returns None
+    #     raw_playback_data = self.sp.current_playback(additional_types='episode')
+    #     logger.info(f"RAW: {raw_playback_data}")
+    #     if raw_playback_data is None:
+    #         logger.info("No playback data currently available.")
+    #         return
 
-        playback_state_model = GetPlaybackState.model_validate(raw_playback_data)
+    #     playback_state_model = GetPlaybackState.model_validate(raw_playback_data)
         
-        # Log the full model to verify 'currently_playing_type' is present
-        logger.info(f"FULL PLAYBACK STATE MODEL: {playback_state_model}") 
+    #     # Log the full model to verify 'currently_playing_type' is present
+    #     logger.info(f"FULL PLAYBACK STATE MODEL: {playback_state_model}") 
 
-        if playback_state_model.currently_playing_type is not None and len(playback_state_model.currently_playing_type.strip()) > 0:         
-            DATASTORE.set_playback_state(CACHE_KEY_PLAYBACK_STATE, playback_state_model, playback_state_model.item.duration_ms)
-        else:
-            logger.warning(f"The playback type '{playback_state_model.currently_playing_type}' is funky or empty.")
+    #     if playback_state_model.currently_playing_type is not None and len(playback_state_model.currently_playing_type.strip()) > 0:         
+    #         DATASTORE.set_playback_state(CACHE_KEY_PLAYBACK_STATE, playback_state_model, playback_state_model.item.duration_ms)
+    #     else:
+    #         logger.warning(f"The playback type '{playback_state_model.currently_playing_type}' is funky or empty.")
                         
-        logger.info(f"Now Playback State cached.")
+    #     logger.info(f"Now Playback State cached.")

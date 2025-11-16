@@ -239,15 +239,37 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
                 logger.error("Unknown playback type.")
         self.header_label.config(text=header_text)
         logger.info(f"Header label updated to: {header_text}")  
-      
+    
+    def _reset_ui_components(self):
+        """Resets all UI components in the NowPlayingFrame to an empty state."""
+        self.track_label.set_text("")
+        self.artist_label.configure(text="")
+        self.album_label.configure(text="")
+        self.elapsed_time.configure(text="00:00")
+        self.remaining_time.configure(text="-00:00")
+        # Reset progress bar visual if it has been created
+        if self.inflated and self.progress:
+             self.progress_frame.coords(
+                self.progress, 
+                self.progress_start_x, 
+                0, 
+                self.progress_start_x, # Set width to 0
+                int(72 * SCALE)
+            )
+        self.cached_album = None
+        self.cached_artist = None
+          
     def update_now_playing(self, now_playing):
-        logger.info(f"DEBUG: update_now_playing called. self.inflated is {self.inflated}") # Add this line
+        logger.info(f"Update_now_playing called. self.inflated is {self.inflated}")
+        logger.debug(f"Now Playing{now_playing}")
 
         if not self.inflated:
             pass
         
         if now_playing is None or now_playing.item is None:
-            return
+                # If no data is available, reset the UI components
+                self._reset_ui_components()
+                return
 
         if hasattr(now_playing, 'error_message') and now_playing.error_message and now_playing.error_message.strip():
             self.track_label.set_text(now_playing.error_message)

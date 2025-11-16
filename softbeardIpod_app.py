@@ -39,8 +39,19 @@ from View.view import SearchFrame, StartPage, NowPlayingFrame
 # Import Presenter
 #from Presenter.app_presenter import AppPresenter 
 # Import Model components (instantiated singletons)
-from Model.app_state import SPOTIFY_SERVICE, DATASTORE 
+from Model.app_state import SPOTIFY_SERVICE 
 from select import select 
+from Model.playback_service import PlaybackService
+
+playback_service = PlaybackService(spotify_client=SPOTIFY_SERVICE.sp)
+
+def initiate_external_spotify_poll():
+    """
+    Calls the actual PlaybackService function to fetch data from Spotify 
+    and write to DATASTORE with dynamic expiry time.
+    """
+    playback_service.fetch_and_cache_current_state()
+    
 def main():
     from View.view import tkinterApp 
     from Presenter.app_presenter import AppPresenter 
@@ -80,9 +91,16 @@ def main():
         # Reschedule this loop
         app.after(50, periodic_update_loop) # Run every 50ms
 
+    def periodic_spotify_poll_timer():
+        # Call the helper function that uses the service
+        initiate_external_spotify_poll()
+        # Reschedule itself to run again in 5 seconds (5000ms)
+        app.after(5000, periodic_spotify_poll_timer) 
+        
     # 7. Start the periodic updates and the main GUI loop
     periodic_update_loop()
     app.after(1000, presenter.update_playback_info) 
+    app.after(100, periodic_spotify_poll_timer) # Start the 5-second polling timer shortly after app start
     #presenter.periodic_now_playing_update() 
     #presenter.periodic_update_devices()
     presenter.on_app_start() # Initiates the app's initial state

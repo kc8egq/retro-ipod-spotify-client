@@ -348,7 +348,11 @@ class AppPresenter:
         logger.debug(f"Active device id:{DATASTORE.get_active_device_from_cache()}")
         
         current_playback_state = SPOTIFY_SERVICE.current_playback()
+        logger.info((f"CURRENT: {current_playback_state}"))
         if current_playback_state:
+            if self.playback_state is None:
+                logger.warning("Playback state is not available; cannot toggle playback.")
+                return    
             if self.playback_state.is_playing:
                 logger.info("Playback is active, attempting to pause.")
                 SPOTIFY_SERVICE.pause_playback(self.playback_state.device)
@@ -416,19 +420,30 @@ class AppPresenter:
         """Coordinates getting data from the datastore/model and updating the view."""
 
         data_source = None
-        
+        # logger.info(f"PLAYBACK: {self.playback_state}") # Optional: keep or remove debug log
+
         if self.playback_state:
-            if self.playback_state.is_playing:
-                self.playback_state.progress_ms += 1000
+            # Removed the manual 'self.playback_state.progress_ms += 1000' line
             playback_state_data = self.playback_state
             data_source = "Cache"
             
         else:
+            # If self.playback_state is None, read from Redis datastore
             raw_data = self.datastore.get_playback_state() 
             
             if isinstance(raw_data, bytes):
                 raw_data = raw_data.decode('utf-8')
             
+            if not raw_data:
+                # Handle case where Redis has no data (expired or never set)
+                # You may want to call a view reset function here if you have one
+                # self._view.reset_now_playing_view() 
+                logger.info("No playback data in datastore.")
+                # Reschedule the next update before returning
+                if self.app_instance:
+                    self.app_instance.after(1000, self.update_playback_info)
+                return
+
             try:
                 playback_state_data: GetPlaybackState = GetPlaybackState.model_validate_json(raw_data)
                 self.playback_state = playback_state_data
@@ -436,14 +451,20 @@ class AppPresenter:
 
             except Exception as e:
                 logger.error(f"Failed to parse playback state data from datastore: {e}")
+                # This also causes the function to return early, keeping self.playback_state as None
                 return
 
         if self._view:
             self._view.display_playback_state(playback_state_data)             
             self.update_now_playing_view(playback_state_data)
 
-        logger.info(f"Playback state updated using {data_source}. New Progress MS: {playback_state_data.progress_ms}")
+        # logger.info(f"Playback state updated using {data_source}. New Progress MS: {playback_state_data.progress_ms}")
+
+        # CRITICAL ADDITION: Clear the local object so the next call reads from Redis
+        self.playback_state = None 
+
         if self.app_instance:
+            # Keep the 1-second UI refresh loop running
             self.app_instance.after(1000, self.update_playback_info)
         else:
             logger.warning("Warning: app_instance not set, cannot reschedule playback update.")
