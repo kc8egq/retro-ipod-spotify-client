@@ -20,21 +20,14 @@ class Marquee(tk.Canvas):
         self.margin = margin
         self.borderwidth = borderwidth
         self.saved_text = text
-        self.text = self.create_text(0, -1000, text=text, font=LARGEFONT, fill=SPOT_GREEN, anchor="w", tags=("text",))
-        
-        # We must configure geometry before we can use self.bbox reliably
+        self.text = self.create_text(0, -1000, text=text, font=LARGEFONT, fill=SPOT_GREEN, anchor="w", tags=("text",))        
         (x0, y0, x1, y1) = self.bbox("text")
         self.width = (x1 - x0) + (2*margin) + (2*borderwidth)
         self.height = (y1 - y0) + (2*margin) + (2*borderwidth)
-        self.configure(width=self.width, height=self.height)
-        
+        self.configure(width=self.width, height=self.height)        
         self.reset = True
         self.pause_ctr = 100
         self.after_id = None
-        
-        # ----------------------------------------------------
-        # FIX: Defer the initial redraw call until Tcl is ready
-        # ----------------------------------------------------
         self.after(0, self.redraw) 
 
     def stop(self):
@@ -170,7 +163,7 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
 
     def start_updates(self):
         # Example function that runs every 1000ms
-        self.update_track_info() 
+        #self.update_track_info() 
         self._update_id = self.after(1000, self.start_updates)
 
     def stop_updates(self):
@@ -183,18 +176,16 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         if self.track_label and hasattr(self.track_label, 'stop'):
             self.track_label.stop()     
 
-    def update_track_info(self):
-        # This method likely calls the presenter to fetch the *latest* info
-        self.presenter.update_playback_info()  
+    # def update_track_info(self):
+    #     # This method likely calls the presenter to fetch the *latest* info
+    #     self.presenter.update_playback_info()
                 
     def display_playback_state(self, playback_info: GetPlaybackState):
         """
         Presents the retrieved playback state data in the UI using the Pydantic model.
         This is the concrete implementation of the ISpotifyView interface.
         """
-        logger.debug(f"PLAY: {playback_info}")
         logger.info("Joe Boo Say: display_playback_state called")
-        logger.info(f"Progress MS:{playback_info.progress_ms}")
         self.update_idletasks() 
 
         if playback_info is None or playback_info.item is None:
@@ -203,7 +194,7 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
             # You should also clear other labels here if necessary
             # self.artist_label.config(text="")
             # ... etc
-            return # Exit the function gracefully
+            return 
         header_text = "Yo! Now Playing"
         if playback_info and playback_info.item:
             input_type = playback_info.item.type
@@ -226,10 +217,7 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
                 logger.error("Unknown playback type.")
         self.header_label.config(text=header_text)
         logger.info(f"Header label updated to: {header_text}")  
-
-
-
-            
+      
     def update_now_playing(self, now_playing):
         if not self.inflated:
             pass
@@ -237,14 +225,12 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         if now_playing is None or now_playing.item is None:
             return
 
-        # Check for error message first (assuming your Pydantic model might have this)
         if hasattr(now_playing, 'error_message') and now_playing.error_message and now_playing.error_message.strip():
             self.track_label.set_text(now_playing.error_message)
             self.artist_label.configure(text="")
             self.album_label.configure(text="")
             return 
 
-        # --- Initialize variables album and artist to a default value before the if blocks ---
         album = None
         artist = None
 
@@ -252,7 +238,6 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
             self.track_label.set_text(now_playing.item.name) 
         
             if hasattr(now_playing.item, 'artists') and now_playing.item.artists:
-                # Note: now_playing.item.artists is likely a list, so you need the first item [0]
                 artist = now_playing.item.artists[0].name 
                 if self.cached_artist != artist:
                     truncd_artist = artist if len(artist) < 20 else artist[0:17] + "..."
@@ -278,32 +263,21 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
             self.artist_label.configure(text="")
             self.album_label.configure(text="")
 
-        # --- Use the local 'album' variable here safely ---
         if self.cached_album != album:
-            # Check if album is not None before stripping/truncating
             if album:
                 truncd_album = album if len(album) < 20 else album[0:17] + "..."
                 self.album_label.configure(text=truncd_album) 
             else:
-                self.album_label.configure(text="") # Ensure the label is cleared if album is None
+                self.album_label.configure(text="")
 
             self.cached_album = album
             
-        # --- Replace remaining static NowPlayingInfo calls with dynamic 'now_playing' data ---
-
-        # context_name = (f"{now_playing.context.type} Now Playing") if now_playing.context else "Now Playing"
-        
-        # truncd_context = context_name if len(context_name) < 20 else context_name[0:17] + "..."
-        # self.header_label.configure(text=truncd_context)
-
-        # Use actual Pydantic fields: progress_ms, duration_ms, is_playing
-        # Adjusted timestamp logic: Spotify timestamps are UTC milliseconds
-        update_delta = 0 if now_playing.is_playing else (time.time() - now_playing.timestamp/1000) * 1000.0
-        adjusted_progress_ms = now_playing.progress_ms + update_delta 
-        adjusted_remaining_ms = max(0, now_playing.item.duration_ms - adjusted_progress_ms) # Use item.duration_ms
+        adjusted_progress_ms = now_playing.progress_ms
+        duration_ms = now_playing.item.duration_ms
+        adjusted_remaining_ms = max(0, duration_ms - adjusted_progress_ms)
 
         if self.update_time:
-            # String formatting for time needs to handle floating point milliseconds correctly
+            # String formatting for time
             total_seconds_progress = int(adjusted_progress_ms / 1000)
             minutes, seconds = divmod(total_seconds_progress, 60)
             progress_txt = f"{minutes:02}:{seconds:02}"
@@ -317,9 +291,8 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         self.update_time = not self.update_time
 
         if self.inflated:
-            adjusted_progress_pct = min(1.0, adjusted_progress_ms / now_playing.item.duration_ms)
+            adjusted_progress_pct = min(1.0, adjusted_progress_ms / duration_ms)
             self.progress_frame.coords(self.progress, self.progress_start_x, 0, self.progress_width * adjusted_progress_pct + self.progress_start_x, int(72 * SCALE))
-        
 
 class StartPage(tk.Frame): 
     def __init__(self, parent, controller):  
@@ -426,20 +399,17 @@ def flattenAlpha(img):
     [img_w, img_h] = img.size
     img = img.resize((int(img_w * SCALE), int(img_h * SCALE)), Image.Resampling.LANCZOS)
     #img = img.resize((int(img_w * SCALE), int(img_h * SCALE)), Image.ANTIALIAS) #The ANTIALIAS filter was deprecated in Pillow versions 7.0+ and completely removed in version 10.0 (released July 2023). 
-    alpha = img.split()[-1]  # Pull off the alpha layer
-    ab = alpha.tobytes()  # Original 8-bit alpha
-
-    checked = []  # Create a new array to store the cleaned up alpha layer bytes
-
-    # Walk through all pixels and set them either to 0 for transparent or 255 for opaque fancy pants
-    transparent = 50  # change to suit your tolerance for what is and is not transparent
+    alpha = img.split()[-1]
+    ab = alpha.tobytes()
+    checked = []
+    transparent = 50  
 
     p = 0
     for pixel in range(0, len(ab)):
         if ab[pixel] < transparent:
-            checked.append(0)  # Transparent
+            checked.append(0)
         else:
-            checked.append(255)  # Opaque
+            checked.append(255)
         p += 1
 
     mask = Image.frombytes('L', img.size, bytes(checked))
@@ -462,7 +432,6 @@ class tkinterApp(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self.on_app_close)
 
         global LARGEFONT, MED_FONT, SCALE
-        # REMOVE: tk.Tk.__init__(self, *args, **kwargs) 
         
         self.OS_TYPE = platform.system()
         
@@ -479,10 +448,6 @@ class tkinterApp(tk.Tk):
 
         self.container = tk.Frame(self)   
         self.container.pack(side = "top", fill = "both", expand = True)  
-   
-        # NOTE: You instantiate NowPlayingFrame TWICE (once here as self.now_playing_frame, 
-        # and once in the loop below which puts it in self.frames). This is confusing 
-        # but might work if you manage state carefully. 
         self.now_playing_frame = NowPlayingFrame(parent=self.container, presenter=self.presenter) 
         self.now_playing_frame.grid(row=0, column=0, sticky="nsew")
         
@@ -492,16 +457,13 @@ class tkinterApp(tk.Tk):
         self.frames = {}   
    
         for F in (StartPage, NowPlayingFrame, SearchFrame): 
-            # --- FIX 2: Pass self (the app controller) to frames as well ---
-            frame = F(self.container, self.presenter) # assuming F expects (parent, presenter) 
-            # If F expects (parent, app_instance), adjust here
+            frame = F(self.container, self.presenter)
             self.frames[F] = frame  
             frame.grid(row = 0, column = 0, sticky ="nsew") 
    
         self.show_frame(StartPage) 
     
     def on_app_close(self):
-        # Keep the robust os._exit solution as a failsafe
         if self._is_closing:
             os._exit(0) 
 
@@ -542,7 +504,6 @@ class tkinterApp(tk.Tk):
             self.presenter.set_active_view(frame) 
         
         if cont == NowPlayingFrame:
-            self.presenter.update_playback_info() 
             if hasattr(frame, 'start_updates'):
                  frame.start_updates()
                  
@@ -552,25 +513,11 @@ class tkinterApp(tk.Tk):
     def inject_test_data(self):
         """Retrieves cached GetPlaybackState data from the presenter and calls the interface method."""
         print("Retrieving and injecting actual cached data via display_playback_state...")
-
-        # 1. Retrieve the actual cached object from the Presenter
         cached_state = self.presenter.get_cached_playback_state()
         
-        if cached_state and cached_state.item: # Check if data exists and is valid
+        if cached_state and cached_state.item:
             logger.info(f"Found cached track: {cached_state.item.name}")
-            
-            # 2. Call the new interface method directly
-            # This is the test you requested:
             self.now_playing_frame.display_playback_state(cached_state) 
-            
-            # Since display_playback_state only updates the track name based on your snippet, 
-            # the other labels might remain blank or show old data. You may need 
-            # to add the rest of the updates (artist, album, etc) inside that method.
-
         else:
             logger.info("Presenter has no valid GetPlaybackState data cached yet.")
-            # Optional: Display a mock error state if no data is present
-            # self.now_playing_frame.header_label.configure(text="No data cached")
-
-        # Switch frame views automatically to see the result
         self.show_frame(NowPlayingFrame)

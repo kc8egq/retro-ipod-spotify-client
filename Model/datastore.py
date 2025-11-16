@@ -39,7 +39,6 @@ class Datastore():
     def set_new_release(self, album, tracks, index = -1):
         album_id = album.uri.split(":")[-1]
         self.r.set(f"nr-uri:{album_id}", pickle.dumps(album))
-        # Correct the key prefix here from "playlist-tracks" to "nr-tracks"
         self.r.set(f"nr-tracks:{album_id}", pickle.dumps(tracks))
         if (index > -1):
             self.r.set(f"nr-index:{index}", album_id)
@@ -47,7 +46,6 @@ class Datastore():
     def set_album(self, album, tracks, index=-1):
         album_id = album.uri.split(":")[-1]
         self.r.set(f"album-uri:{album_id}", pickle.dumps(album))
-        # Change the key to "album-tracks"
         self.r.set(f"album-tracks:{album_id}", pickle.dumps(tracks))
         if (index > -1):
             self.r.set("album-index:"+str(index), album_id)
@@ -193,19 +191,14 @@ class Datastore():
         return pickle.loads(pickled_pl)
 
     def set_user_device(self, device):
-        # Ensure the device object has 'id' and 'is_active' attributes
         key_name = f"device:{device.id}"
         
-        # Correctly access the boolean attribute, not create a string key name
         device_is_active = device.is_active 
 
         self.logger.info("Attempting to save device with key: " + str(key_name))
         try:
-            # Pickle the entire device object.
-            # When you unpickle this later, the 'is_active' attribute will be preserved.
             pickled_device = pickle.dumps(device)
             
-            # The actual set operation
             result = self.r.set(key_name, pickled_device)
             
             if result:
@@ -223,33 +216,23 @@ class Datastore():
             self.logger.error(f"Exception details: {e}")
 
     def get_active_device_from_cache(self):
-        # self.r.get() retrieves the raw bytes from Redis
         active_id_bytes = self.r.get("active_device_id")
         
         if active_id_bytes:
-            # Decode the bytes to a usable string ID
             active_id = active_id_bytes.decode('utf-8')
             
-            # If you want this function to return only the ID string:
-            return active_id
-            
-            # If you intended this function to return the full device object:
-            # return self.get_saved_device(active_id) 
-            
+            return active_id      
         return None
     
     def get_saved_device(self, id):
         return self._get_saved_item("device:"+id)
 
     def _get_saved_item(self, key):
-        # Assuming the key passed is an nr-uri key
         album_id = key.decode('utf-8').split(':')[-1]
         
-        # Fetch the full album object
         pickled_album = self.r.get(f"nr-uri:{album_id}")
         album_obj = pickle.loads(pickled_album)
         
-        # Fetch the track data
         pickled_tracks = self.r.get(f"nr-tracks:{album_id}")
         tracks_obj = pickle.loads(pickled_tracks)
         
@@ -329,7 +312,7 @@ class Datastore():
     def clear(self):
         self.r.flushdb()
         
-    def set_playback_state(self,key,json_data,cache_ttl):
+    def set_playback_state(self,key,json_data,cache_ttl=15):
         self.r.set(key, json_data, ex=cache_ttl)
     
     def get_playback_state(self, key):

@@ -22,21 +22,18 @@ class PlaybackService:
         playback_state_model = GetPlaybackState.model_validate(raw_playback_data)
         logger.debug(f"PLAYBACK: {raw_playback_data}")
 
-        # Validation Logic moved here
         if playback_state_model.currently_playing_type is None or not playback_state_model.currently_playing_type.strip():
             logger.warning(f"The playback type {playback_state_model.currently_playing_type} is invalid. Skipping cache.")
             return None
 
-        # Caching Logic moved here
-        # Note: You need to decide how to handle duration_ms as cache_ttl (e.g., convert ms to seconds)
         if playback_state_model.item and playback_state_model.item.duration_ms:
             cache_duration_seconds = int(playback_state_model.item.duration_ms / 1000)
         else:
-            cache_duration_seconds = 300 # Default to 300 seconds (int)
+            cache_duration_seconds = 300
             
         DATASTORE.set_playback_state(
             CACHE_KEY_PLAYBACK_STATE,
-            playback_state_model.model_dump_json(), # Store as JSON string in cache
+            playback_state_model.model_dump_json(),
             cache_duration_seconds
         )
             
