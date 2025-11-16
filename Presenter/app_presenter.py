@@ -111,23 +111,25 @@ class AppPresenter:
             self.on_prev_pressed()
             self.last_button = button
 
-    def process_input_event(self, app_instance, input_data):
-        """Maps raw input data to specific actions (Up, Down, Select, Back, etc.)."""
+    # def process_input_event(self, app_instance, input_data):
+    #     """Maps raw input data to specific actions (Up, Down, Select, Back, etc.)."""
 
-        now = time.time()
-        if (now - self.last_interaction > self.SCREEN_TIMEOUT_SECONDS):
-            logger.info("waking screen")
-            screen_wake()
-        self.last_interaction = now
+    #     now = time.time()
+    #     if (now - self.last_interaction > self.SCREEN_TIMEOUT_SECONDS):
+    #         logger.info("waking screen")
+    #         screen_wake()
+    #     self.last_interaction = now
         
-        position, button, button_state = input_data[2], input_data[0], input_data[1]
+    #     position, button, button_state = input_data[2], input_data[0], input_data[1]
 
-        if button == 7:
-            self.on_select_pressed()
-            self.last_button = button
-        pass
+    #     if button == 7:
+    #         self.on_select_pressed()
+    #         self.last_button = button
+    #     pass
     
     def onKeyPress(self,event):
+        logger.info(f"Key pressed: {event.keysym} (Char: {event.char})") 
+
         c = event.keycode
         if (c == UP_KEY_CODE):
             self.on_up_pressed()
@@ -172,9 +174,9 @@ class AppPresenter:
             page.set_list_item(i, text=line.title, line_type = line.line_type, show_arrow = line.show_arrow) 
         page.set_header(menu_render.header, menu_render.now_playing, menu_render.has_internet)
 
-    def update_now_playing_view(self, now_playing):
-        frame = self.app_instance.frames[NowPlayingFrame]
-        frame.update_now_playing(now_playing)
+    # def update_now_playing_view(self, now_playing):
+    #     frame = self.app_instance.frames[NowPlayingFrame]
+    #     frame.update_now_playing(now_playing)
 
     def render_now_playing_view(self, now_playing_render):
         self.app_instance.show_frame(NowPlayingFrame)
@@ -211,8 +213,21 @@ class AppPresenter:
              logger.warning(f"Unknown page type encountered: {type(self.current_page)}")
 
     def on_play_pressed(self):
-        self.current_page.nav_play()
-        self.render(self.current_page.render())
+        # 1. Get the current active page from the navigation controller
+        current_page = self.current_page
+        
+        if current_page: # Safety check
+             # 2. Check if the current page has a specific on_play_pressed method
+            if hasattr(current_page, 'on_play_pressed'):
+                logger.info("Routing 'Play' press to current page handler (e.g., ArtistsTopTracks).")
+                # Call the specific page's handler, passing 'self' (the presenter instance)
+                current_page.on_play_pressed(self) 
+            else:
+                logger.info("Routing 'Play' press to generic toggle playback handler.")
+                # Fallback to the generic toggle logic
+                self.toggle_play_playback()
+        else:
+            logger.warning("Current page is not set; cannot handle play press.")
         
     def on_select_pressed(self):
         if isinstance(self.current_page, SearchPage):
@@ -368,10 +383,10 @@ class AppPresenter:
         else:
             logger.warning("Could not determine playback state. Cannot toggle.")
 
-    def on_play_pressed(self):
-        """Handle the physical 'Play' button press from the View."""
-        logger.debug("Physical Play button pressed.")        
-        self.toggle_play_playback() 
+    # def on_play_pressed(self):
+    #     """Handle the physical 'Play' button press from the View."""
+    #     logger.debug("Physical Play button pressed.")        
+    #     self.toggle_play_playback() 
     
     def periodic_update_devices(self):
         logger.info("Running periodic devices update.")
@@ -412,6 +427,7 @@ class AppPresenter:
             callback=self.update_now_playing_view, 
             fetch_method=fetch_cached_state 
         )
+    
     def get_current_playback_data_for_view(self):
         """Returns the last known good state cached in the presenter."""
         return self.playback_state
@@ -507,3 +523,16 @@ class AppPresenter:
 
         # Force a refresh of the UI immediately after the action
         self.update_playback_info()
+
+    def play_track(self, track_uri: str):
+        """Instructs Spotify to start playback of a specific track URI."""
+        try:
+            # Use the correct service/client object
+            self.spotify_service.sp.start_playback(uris=[track_uri])
+            logger.info(f"Playback started for URI: {track_uri}")
+            
+            # Immediately trigger an update after starting playback
+            self.update_playback_info() 
+
+        except Exception as e:
+            logger.error(f"Failed to start playback for URI {track_uri}: {e}")

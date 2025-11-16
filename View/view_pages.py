@@ -516,7 +516,20 @@ class ArtistsTopTracks(MenuPage):
          self.tracks_data = tracks_response  
     
     def nav_select(self):
-        return self.page_at(self.index) 
+        return self.page_at(self.index)
+    
+    def on_play_pressed(self, presenter):
+        """Plays the currently selected track on this page."""
+        selected_track_uri = self.page_at(self.index) # Gets the URI for the current index
+        
+        if selected_track_uri and presenter:
+            logger.info(f"Attempting to play track: {selected_track_uri}")
+            # Call the presenter's method to start playback
+            # Assuming the presenter has a method like play_track(uri)
+            presenter.play_track(selected_track_uri)
+        else:
+            logger.warning("Could not determine selected track URI or presenter not available.")
+
     
 class AlbumsPage(MenuPage):
     def __init__(self, previous_page):
