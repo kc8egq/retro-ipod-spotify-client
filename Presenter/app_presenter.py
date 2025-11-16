@@ -469,14 +469,41 @@ class AppPresenter:
         else:
             logger.warning("Warning: app_instance not set, cannot reschedule playback update.")
 
-    def toggle_playback_state(self):
-        """Toggles the is_playing state in the cached data and updates the view."""
-        if self.playback_state:
-            self.playback_state.is_playing = not self.playback_state.is_playing            
-            if self._view:
-                self._view.display_playback_state(self.playback_state)
+    def toggle_play_playback(self):
+        # 1. Check if the local state is None. If so, try to fetch the most recent data from Redis.
+        if self.playback_state is None:
+            raw_data = self.datastore.get_playback_state()
+            if isinstance(raw_data, bytes):
+                raw_data = raw_data.decode('utf-8')
             
-            logger.info(f"Playback state toggled. Is Playing now: {self.playback_state.is_playing}")
-        else:
-            logger.warning("Attempted to toggle playback state, but no playback_state data is cached.")
+            if raw_data:
+                try:
+                    self.playback_state = GetPlaybackState.model_validate_json(raw_data)
+                except Exception as e:
+                    logger.error(f"Failed to parse playback state from datastore during toggle attempt: {e}")
+                    return
+            else:
+                logger.warning("No playback state data found in datastore; cannot toggle playback.")
+                return
 
+        # 2. Now that we guarantee self.playback_state is not None, proceed with toggling:
+        if self.playback_state.is_playing:
+            logger.info("Pausing playback.")
+            
+            # Use the correct service/client object to pause playback via Spotify API
+            # Assuming you have a reference to the spotify client/service here (e.g., self.spotify_client or self.sp)
+            self.spotify_service.sp.pause_playback() # <-- Use the correct object/method
+
+            # Update the local state optimistically
+            self.playback_state.is_playing = False 
+        else:
+            logger.info("Starting/resuming playback.")
+            
+            # Use the correct service/client object to start/resume playback via Spotify API
+            self.spotify_service.sp.start_playback() # <-- Use the correct object/method
+
+            # Update the local state optimistically
+            self.playback_state.is_playing = True
+
+        # Force a refresh of the UI immediately after the action
+        self.update_playback_info()
