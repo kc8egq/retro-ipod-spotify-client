@@ -229,7 +229,11 @@ class ExternalIds(BaseModel):
     isrc: Optional[str] = Field(None, description="International Standard Recording Code")
     ean: Optional[str] = Field(None, description="International Article Number")
     upc: Optional[str] = Field(None, description="Universal Product Code")   
-        
+
+class Cursors(BaseModel):
+    after: Optional[str]
+    before: Optional[str] = None
+            
 class ExternalUrls(BaseModel):
     """Models the Spotify API ExternalUrls object."""
     spotify: str
@@ -269,14 +273,14 @@ class Artist(BaseModel):
     type: str
     uri: str    
     
-# class Artists(BaseModel):
-#     """array of SimplifiedArtistObject"""
-#     external_urls: dict[str,str]
-#     href: str
-#     id: str
-#     name: str
-#     type: str
-#     uri: str
+class Artists(BaseModel):
+    """array of SimplifiedArtistObject"""
+    href: str
+    limit: int
+    next: Optional[str]
+    cursors: Cursors
+    total: int
+    items: List[Artist]
 
 class LinkFrom(BaseModel):
     external_urls: dict[str,str]
@@ -300,15 +304,6 @@ class Items(BaseModel):
     name:str
     preview_url:str
      
-class Tracks(BaseModel):
-    href: str
-    limit: int
-    next: Optional[str]=None
-    offset: int
-    previous:Optional[str]=None
-    total: int
-    items: Items      
-
 class Album(BaseModel):
     """Models the Album object within the Track structure."""
     album_type: str
@@ -323,7 +318,7 @@ class Album(BaseModel):
     release_date_precision: str
     restrictions: Optional[Restrictions] = None
     artists: List[Artist]
-    tracks: Optional[Tracks] = None
+    #tracks: Optional[Tracks] = None
     copyrights: Optional[List[CopyRights]] = None
     external_ids: Optional[ExternalIds] = None
     label: Optional[str] = None
@@ -337,6 +332,28 @@ class Album(BaseModel):
         json_schema_extra={"deprecated": True}
     )
 
+class Tracks(BaseModel):
+    album: Album
+    artists: Artists
+    available_markets: List[str]
+    disc_number: int
+    duration_ms: int
+    explicit: bool
+    external_ids: ExternalIds
+    external_urls: ExternalUrls
+    href: str
+    id: str
+    is_playable: bool
+    linked_from: LinkFrom
+    restrictions: Restrictions
+    name:str
+    popularity: int
+    preview_url:str
+    track_number: int
+    type: str
+    uri: str
+    is_local: bool
+    
 class Context(BaseModel):
         type: Optional[str] = None
         href: Optional[str] = None
@@ -354,12 +371,13 @@ class Track(BaseModel):
     duration_ms:int
     explicit:bool
     external_ids: Optional[ExternalIds] = None
-    external_urls:dict[str,str]
+    external_urls: Optional[dict[str, str]] = None
     href:str
     id:str
     is_playable: Optional[bool] = None
     linked_from: Optional[dict] = None
-    restrictions: Optional[Restrictions] = None
+    restrictions: Optional[Restrictions] = None    
+
     name:str
     popularity: Optional[int] = None
     preview_url:Optional[str]=None
@@ -440,3 +458,5 @@ class GetPlaybackState(BaseModel):
     currently_playing_type:str
     actions:Actions
     
+class TopTracksResponse(BaseModel):
+    tracks: List[Track]

@@ -317,3 +317,7 @@ class Datastore():
     
     def get_playback_state(self, key):
         return self.r.get(key)
+    
+    def set_artists(self,key,json_data):
+        self.logger.debug(f"Setting key {key} in datastore with data: {json_data}")
+        self.r.set(key, json_data)

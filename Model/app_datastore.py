@@ -33,6 +33,9 @@ class AppDatastore:
         """Retrieves the playback state"""
         return self._redis_datastore.get_playback_state(CACHE_KEY_PLAYBACK_STATE)
     
+    def set_artists(self,key,json_data):
+        self._redis_datastore.set_artists(key, json_data)
+        
     def set_artist(self, index, artist_object): # Use set_artist
         self._redis_datastore.set_artist(index, artist_object)
     

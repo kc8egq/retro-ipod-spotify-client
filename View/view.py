@@ -7,7 +7,7 @@ import time
 from datetime import timedelta
 from Constants.constants import MENU_PAGE_SIZE,SPOT_BLACK,LARGEFONT,SPOT_GREEN,DIVIDER_HEIGHT,SPOT_WHITE,LINE_NORMAL,LINE_HIGHLIGHT
 import platform 
-from Presenter.view_interface import ISpotifyView 
+from Presenter.view_interface import ISpotifyView
 from Model.domain_objects import NowPlayingInfo
 logger = logging.getLogger(__name__)
 from Model.domain_objects import GetPlaybackState 
@@ -185,7 +185,7 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         Presents the retrieved playback state data in the UI using the Pydantic model.
         This is the concrete implementation of the ISpotifyView interface.
         """
-        logger.info("Joe Boo Say: display_playback_state called")
+        logger.info("Displaying playback State")
         self.update_idletasks() 
 
         if playback_info is None or playback_info.item is None:

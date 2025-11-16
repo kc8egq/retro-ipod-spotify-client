@@ -8,10 +8,11 @@ from Model.system_utils import screen_wake
 from Constants.constants import MENU_PAGE_SIZE
 logger = logging.getLogger(__name__)
 from View.view import SearchFrame, StartPage, NowPlayingFrame
-from View.view_pages import SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage
+from View.view_pages import ArtistsPage, ArtistsTopTracks, SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage
 from Model.system_utils import run_async_task
-from Model.domain_objects import UserTrack,UserPlaylist,UserAlbum,UserDevice,GetPlaybackState
+from Model.domain_objects import UserTrack,UserPlaylist,UserAlbum,UserDevice,GetPlaybackState,TopTracksResponse
 from Model.playback_service import PlaybackService
+from Model.artist_service import ArtistService
     
 class AppPresenter:
     def __init__(self, view: ISpotifyView, app_instance =None):
@@ -25,6 +26,7 @@ class AppPresenter:
         self.datastore = DATASTORE
         self.spotify_service = SPOTIFY_SERVICE
         self.playback_service = PlaybackService(SPOTIFY_SERVICE)
+        self.artist_service =  ArtistService(SPOTIFY_SERVICE)
         self.playback_state = None 
 
 
@@ -46,6 +48,14 @@ class AppPresenter:
         logger.info("Application starting: Initializing cache and first page.")
         self.load_initial_data_cache() 
         self.current_page = RootPage(None)         
+        self.render(self.current_page.render())
+        validated_artists_data = self.load_initial_data_cache() 
+        for page in self.current_page.get_pages():
+            if isinstance(page, ArtistsPage):
+                page.update_artists_data(validated_artists_data)
+                break
+        
+        # 4. Continue with rendering the page
         self.render(self.current_page.render())
 
     def process_input_event(self, input_data):
@@ -228,19 +238,38 @@ class AppPresenter:
 
         logger.info(f"Navigating away from {self.current_page.header} via select press.")
         
-        if (not self.current_page.has_sub_page): 
-            logger.info(f"Cannot navigate. Page '{self.current_page.header}' has no sub-page (no data?).")
-            return
+        next_page = self.current_page.nav_select()
 
-        self.current_page.render().unsubscribe()
-        
-        self.current_page = self.current_page.nav_select()
+        # Check if the selection leads to a valid next page/state
+        if next_page:
+            # Handle the specific case where we are navigating to the Artists Top Tracks page
+            if isinstance(next_page, ArtistsTopTracks):
+                logger.info(f"Handling navigation to ArtistsTopTracks page for URI: {next_page.artist_uri}")
+                
+                # Use the service to fetch the data
+                top_tracks_data = self.artist_service.fetch_artist_top_tracks(next_page.artist_uri)
 
-        if self.current_page:
+                if top_tracks_data:
+                    # Update the page object instance with the data before rendering
+                    next_page.update_tracks_data(top_tracks_data)
+                else:
+                    logger.warning("Failed to fetch top tracks data. Reverting navigation.")
+                    # If data fetch fails, don't change the current page
+                    return 
+
+            # If we successfully determined the next page (and possibly updated its data)
+            # Unsubscribe the previous page's rendering (if necessary)
+            if self.current_page.render() and hasattr(self.current_page.render(), 'unsubscribe'):
+                 self.current_page.render().unsubscribe()
+
+            self.current_page = next_page
             logger.info(f"Successfully navigated to: {self.current_page.header}. Triggering view update.")
             self.render(self.current_page.render())
+            
         else:
+            # If nav_select returned None, it might mean the current page had no sub-page
             logger.warning("Navigation select returned None, staying on current page.")
+
             
     def handle_search_results(self, results):
         self.current_page.live_render.loading = False
@@ -274,11 +303,13 @@ class AppPresenter:
         """Loads necessary data into the cache asynchronously on startup."""
         logger.info("Starting initial data cache load...")
 
-        cached_model = self.playback_service.fetch_and_cache_current_state()
-        SPOTIFY_SERVICE.fetch_followed_artists_and_cache()
-        SPOTIFY_SERVICE.fetch_user_playlists_and_cache()    
+        self.playback_service.fetch_and_cache_current_state()
+        artists_data = self.artist_service.fetch_followed_artists_and_cache()
+        # SPOTIFY_SERVICE.fetch_followed_artists_and_cache()
+        # SPOTIFY_SERVICE.fetch_user_playlists_and_cache()    
         
         logger.info("Finished initial data cache load.")
+        return artists_data
     
     def periodic_now_playing_update(self):
         """Fetches and updates the 'now playing' information."""

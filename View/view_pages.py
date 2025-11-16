@@ -1,10 +1,13 @@
 import logging
+
+from Model.domain_objects import Artists, Cursors, TopTracksResponse
 logger = logging.getLogger(__name__)
 
 from Constants.constants import MENU_PAGE_SIZE,LINE_NORMAL,LINE_HIGHLIGHT,NOW_PLAYING_RENDER,MENU_RENDER_TYPE,SEARCH_RENDER
 import re as re
 from functools import lru_cache 
 from Model.app_state import SPOTIFY_SERVICE, DATASTORE 
+from Presenter.view_interface import IArtists
 
 class LineItem():
     def __init__(self, title = "", line_type = LINE_NORMAL, show_arrow = False):
@@ -245,26 +248,46 @@ class MenuPage():
     def render(self):
         lines = []
         total_size = self.total_size()
+        # Get the list of items to display (can be strings or page objects)
+        display_items = self.get_pages() 
         logger.info(f"Rendering menu for {self.header}. Total size: {total_size}. Page start: {self.page_start}")
         
         for i in range(self.page_start, self.page_start + MENU_PAGE_SIZE):
             if (i < total_size):
-                page = self.page_at(i)
-                if (page is None):
-                    logger.warning(f"Menu item at index {i} returned None.")
-                    lines.append(LineItem("Error", LINE_NORMAL, False)) # Add a placeholder
-                else:
-                    is_highlighted = (i == self.index)
-                    line_item_title = page.header
-                    if line_item_title is None:
-                        logger.warning(f"Page at index {i} has no header.")
-                        line_item_title = "Untitled Page"
+                is_highlighted = (i == self.index)
+                current_item = display_items[i] 
+                
+                line_item_title = None
+                has_sub_page = False
 
-                    lines.append(LineItem(
-                        line_item_title, 
-                        LINE_HIGHLIGHT if is_highlighted else LINE_NORMAL,
-                        page.has_sub_page
-                    ))
+                # Option A: Check for the dedicated 'header' attribute (for standard pages)
+                if hasattr(current_item, 'header'):
+                    line_item_title = current_item.header 
+                    has_sub_page = current_item.has_sub_page
+                
+                # Option B: Check for a 'name' attribute (for Artist/Track objects)
+                elif hasattr(current_item, 'name'):
+                    line_item_title = current_item.name
+                    # Assuming Artists/Tracks can lead to sub-pages
+                    # You might need a way to determine this dynamically, but True is a safe bet for artists
+                    if isinstance(self, ArtistsPage): 
+                        has_sub_page = True 
+                    # Or set based on an attribute in the Artist object if available
+                
+                # Option C: Fallback for unexpected types
+                else:
+                    line_item_title = str(current_item)
+                    has_sub_page = False
+
+                if line_item_title is None:
+                    logger.warning(f"Menu item at index {i} has no title/name/header.")
+                    line_item_title = "Untitled"
+
+                lines.append(LineItem(
+                    line_item_title, 
+                    LINE_HIGHLIGHT if is_highlighted else LINE_NORMAL,
+                    has_sub_page
+                ))
             else:
                 lines.append(EMPTY_LINE_ITEM)
         
@@ -414,69 +437,73 @@ class PlaceHolderPage(MenuPage):
     def __init__(self, header, previous_page, has_sub_page=True, is_title = False):
         super().__init__(header, previous_page, has_sub_page, is_title)    
 
-class ArtistsPage(MenuPage):
-    def __init__(self, previous_page):
+class ArtistsPage(MenuPage,IArtists):
+    def __init__(self, previous_page,artists_info=None):
         super().__init__("Artists", previous_page, has_sub_page=True)
+        self.artists_info = artists_info 
+        self.artists_info = artists_info or Artists(
+            href="", limit=0, next=None, cursors=Cursors(after=None, before=None), total=0, items=[]
+        )
+        logger.info(f"ArtistsPage initialized with {len(self.artists_info.items)} artists.")
 
+    def get_pages(self):
+        """Returns the list of items (Artist objects) to be displayed in the menu."""
+        # self.artists_info is the Pydantic 'Artists' model
+        # .items is the list of individual 'Artist' objects
+        return self.artists_info.items
+    
     def total_size(self):
-        count = DATASTORE.get_artist_count()
-        logger.info(f"Artists total_size returning: {count}") # <--- ADD THIS
-        return count
+        # This will safely return 0 if the data hasn't been loaded yet
+        return len(self.artists_info.items) 
 
     def page_at(self, index):
-        # play track
-        artist = DATASTORE.get_artist(index)
+        artist_items_list = self.artists_info.items 
+        logger.info(f"Yo! Total artists in list: {len(artist_items_list)}")
+        artist = artist_items_list[index]
         return ArtistsTopTracks(self, artist.name, artist.uri)
 
 
-class ArtistsTopTracks(MenuPage):
-    def __init__(self, previous_page, artist_name, artist_uri):
-        super().__init__(artist_name, previous_page, has_sub_page=False)
-        self.artist_uri = artist_uri
-        
-        # --- MOCK DATA START ---
-        # Define a simple structure for a mock track object (we only need 'name' and 'uri' for now)
-        class MockTrack:
-            def __init__(self, name, uri):
-                self.name = name
-                self.uri = uri
+    def fetch_user_artists(self, artists_info: Artists):
+        logger.info(f"Joe Boo Say: {len(artists_info)} Artists called")
+        self.artists_info = artists_info
+        return self.artists_info.items 
 
-        if "The Killers" in artist_name:
-             self.tracks = [
-                MockTrack("Mr. Brightside", "spotify:track:003vvx7Niy0yvhvHt4a68B"),
-                MockTrack("Halo", "spotify:track:4JehY6amrBLoQJ5D4mPzFE"),
-                MockTrack("Single Ladies (Put a Ring on It)", "spotify:track:5zF1HPjZ9yC3Q4ZcpgdC15"),
-                MockTrack("Texas Hold 'Em", "spotify:track:3eZ0PqKsy47h4qgT5hGqPZ"),
-             ]
-        else:
-            # Generic fallback mock data
-            self.tracks = [
-                MockTrack(f"Mock Track 1 for {artist_name}", "spotify:track:MOCKURI001"),
-                MockTrack(f"Mock Track 2 for {artist_name}", "spotify:track:MOCKURI002"),
-                MockTrack(f"Mock Track 3 for {artist_name}", "spotify:track:MOCKURI003"),
-            ]
-        # --- MOCK DATA END ---
+    def update_artists_data(self, validated_artists_data: Artists):
+        self.artists_info = validated_artists_data
+        logger.info(f"ArtistsPage data updated with {len(self.artists_info.items)} artists.")
+
+class ArtistsTopTracks(MenuPage):
+    def __init__(self, previous_page, artist_name, artist_uri, tracks_data=None):
+        # We set the header dynamically based on the artist
+        super().__init__(f"{artist_name} - Top 10", previous_page, has_sub_page=False)
+        self.artist_uri = artist_uri
+        self.tracks_data = tracks_data
+        
+        logger.info(f"artis name: {artist_name}")
+        logger.info(f"artist uri: {artist_uri}")   
 
     def total_size(self):
-        # The total size is simply the number of tracks we defined
-        count = len(self.tracks) if self.tracks else 0
-        logger.info(f"ArtistTracksPage total_size returning: {count}")
-        return count
+        if self.tracks_data:
+            return len(self.tracks_data.tracks)
+        return 0
 
     def page_at(self, index):
-        track = self.tracks[index]
+        if self.tracks_data and 0 <= index < self.total_size():
+            selected_track = self.tracks_data.tracks[index]
+            # Returns a string (the URI)
+            return selected_track.uri 
+        return None
 
-        # The command now uses the mock URIs
-        command = NowPlayingCommand(
-            # We still assume SPOTIFY_SERVICE.play_track_list exists 
-            # and takes a list of URIs and an index
-            lambda: SPOTIFY_SERVICE.play_track_list(
-                track_uris=[t.uri for t in self.tracks],
-                start_index=index
-            )
-        )
-        
-        return NowPlayingPage(self, track.name, command)
+    def get_pages(self):
+        if self.tracks_data:
+            return [track.name for track in self.tracks_data.tracks]
+        return ["Loading Tracks..."]
+    
+    def update_tracks_data(self, tracks_response: TopTracksResponse):
+         self.tracks_data = tracks_response  
+    
+    def nav_select(self):
+        return self.page_at(self.index) 
     
 class AlbumsPage(MenuPage):
     def __init__(self, previous_page):
