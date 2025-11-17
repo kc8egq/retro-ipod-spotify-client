@@ -166,13 +166,30 @@ class AppPresenter:
         """Renders the menu based on the menu_render object provided by the Model/Page logic."""
         self.app_instance.show_frame(StartPage)
         page = self.app_instance.frames[StartPage]
+
         if(menu_render.total_count > MENU_PAGE_SIZE):
             page.show_scroll(menu_render.page_start, menu_render.total_count)
         else:
             page.hide_scroll()
+
         for (i, line) in enumerate(menu_render.lines):
             page.set_list_item(i, text=line.title, line_type = line.line_type, show_arrow = line.show_arrow) 
-        page.set_header(menu_render.header, menu_render.now_playing, menu_render.has_internet)
+        
+        # --- MODIFIED LOGIC ---
+
+        # Determine the current playback status from the available presenter state
+        is_playing_status = None 
+        if self.playback_state: 
+            is_playing_status = self.playback_state.is_playing
+        # NOTE: If self.playback_state is None, is_playing_status remains None/default
+
+        # Pass the 'is_playing' status explicitly to the set_header method
+        # Ensure your set_header method signature in StartPage accepts 'is_playing' as a parameter
+        page.set_header(
+            header=menu_render.header, 
+            is_playing=is_playing_status,
+            has_wifi=menu_render.has_wifi # This now accesses a valid attribute
+        )
 
     # def update_now_playing_view(self, now_playing):
     #     frame = self.app_instance.frames[NowPlayingFrame]
@@ -320,9 +337,6 @@ class AppPresenter:
 
         self.playback_service.fetch_and_cache_current_state()
         artists_data = self.artist_service.fetch_followed_artists_and_cache()
-        # SPOTIFY_SERVICE.fetch_followed_artists_and_cache()
-        # SPOTIFY_SERVICE.fetch_user_playlists_and_cache()    
-        
         logger.info("Finished initial data cache load.")
         return artists_data
     
@@ -469,18 +483,24 @@ class AppPresenter:
                 logger.error(f"Failed to parse playback state data from datastore: {e}")
                 # This also causes the function to return early, keeping self.playback_state as None
                 return
-
         if self._view:
-            self._view.display_playback_state(playback_state_data)             
-            self.update_now_playing_view(playback_state_data)
+            # 1. Call the universal header update for the play/pause indicator
+            if playback_state_data:
+                self.update_current_page_header_indicator(playback_state_data.is_playing)
 
-        # logger.info(f"Playback state updated using {data_source}. New Progress MS: {playback_state_data.progress_ms}")
+            # 2. Only call the specific playback display methods if the current view supports them
+            if isinstance(self._view, NowPlayingFrame): # Check the type of the current view
+                self._view.display_playback_state(playback_state_data)
+                self.update_now_playing_view(playback_state_data)
+            else:
+                # Log a message if the current page doesn't use these specific display methods
+                logger.debug(f"Current view ({type(self._view).__name__}) is not NowPlayingFrame; skipping full display_playback_state update.")
+
 
         # CRITICAL ADDITION: Clear the local object so the next call reads from Redis
         self.playback_state = None 
 
         if self.app_instance:
-            # Keep the 1-second UI refresh loop running
             self.app_instance.after(1000, self.update_playback_info)
         else:
             logger.warning("Warning: app_instance not set, cannot reschedule playback update.")
@@ -536,3 +556,38 @@ class AppPresenter:
 
         except Exception as e:
             logger.error(f"Failed to start playback for URI {track_uri}: {e}")
+
+    def show_now_playing_page(self):
+        """Switches the UI view to the main Now Playing Frame."""
+        
+        # This implementation depends heavily on how your main Tkinter app manages frames.
+        # Assuming your main app object (self.app_instance) has a method to switch frames:
+        if self.app_instance and hasattr(self.app_instance, 'show_frame'):
+            self.app_instance.show_frame(NowPlayingFrame) # Use the actual frame name/class reference
+        else:
+            logger.warning("Cannot switch to Now Playing page; UI management method missing.")
+
+    def set_active_view(self, frame_instance):
+        """Called by the View's show_frame to update the Presenter's active view reference."""
+        self._view = frame_instance
+        # If you use a different variable name for tracking, update it here too.
+        # e.g., self.current_page_instance = frame_instance
+
+    def update_current_page_header_indicator(self, is_playing_status: bool):
+        """Finds the current page/frame and updates its play/pause header indicator."""
+        
+        current_frame = self._view 
+        # You need the actual connection status here
+        is_connected = True # Replace with your actual network status check
+
+        if current_frame and hasattr(current_frame, 'set_header'):
+            # Pass the actual connection status
+            current_frame.set_header(
+                header=None, 
+                is_playing=is_playing_status, 
+                has_wifi=is_connected # <-- Use the actual variable
+            )
+        else:
+            logger.debug(f"Current frame ({type(current_frame).__name__}) does not have a set_header method, or frame is unavailable.")
+
+

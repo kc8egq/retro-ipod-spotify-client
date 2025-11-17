@@ -392,14 +392,16 @@ class SearchResultsPage(MenuPage):
         return 1
     
 class MenuRendering(Rendering):
-    def __init__(self, header = "", lines = [], page_start = 0, total_count = 0):
+    def __init__(self, header="", lines=[], page_start=0, total_count=0, has_wifi=False):
         super().__init__(MENU_RENDER_TYPE)
         self.lines = lines
         self.header = header
         self.page_start = page_start
         self.total_count = total_count
-        self.now_playing = DATASTORE.now_playing
-        self.has_internet = SPOTIFY_SERVICE.has_internet        
+        self.has_wifi = has_wifi 
+
+        #self.now_playing = DATASTORE.now_playing
+        #self.has_internet = SPOTIFY_SERVICE.has_internet        
 
 class SingleAlbumPage(MenuPage):
     def __init__(self, album_data, previous_page):
@@ -527,6 +529,8 @@ class ArtistsTopTracks(MenuPage):
             # Call the presenter's method to start playback
             # Assuming the presenter has a method like play_track(uri)
             presenter.play_track(selected_track_uri)
+            presenter.show_now_playing_page()
+
         else:
             logger.warning("Could not determine selected track URI or presenter not available.")
 

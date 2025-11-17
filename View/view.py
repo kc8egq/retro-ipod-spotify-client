@@ -8,11 +8,12 @@ from datetime import timedelta
 from Constants.constants import MENU_PAGE_SIZE,SPOT_BLACK,LARGEFONT,SPOT_GREEN,DIVIDER_HEIGHT,SPOT_WHITE,LINE_NORMAL,LINE_HIGHLIGHT
 import platform 
 from Presenter.view_interface import ISpotifyView
-from Model.domain_objects import NowPlayingInfo
 logger = logging.getLogger(__name__)
 from Model.domain_objects import GetPlaybackState 
 from datetime import timedelta
-import time      
+import time 
+PERSISTENT_APP_IMAGES = {}
+     
 class Marquee(tk.Canvas):
     def __init__(self, parent, text, margin=2, borderwidth=0, relief='flat', fps=24):
         tk.Canvas.__init__(self, parent, highlightthickness=0, borderwidth=borderwidth, relief=relief, background=SPOT_BLACK)
@@ -352,22 +353,28 @@ class StartPage(tk.Frame):
     def __init__(self, parent, controller):  
         tk.Frame.__init__(self, parent) 
         self._update_id = None
-        self.green_arrow_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_grn.png')))
-        self.black_arrow_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_blk.png')))
-        self.empty_arrow_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_empty.png')))
-        self.play_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_play.png')))
-        self.pause_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_pause.png')))
-        self.space_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_space.png')))
-        self.wifi_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_wifi.png')))
+        # self.green_arrow_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_grn.png')))
+        # self.black_arrow_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_blk.png')))
+        # self.empty_arrow_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_empty.png')))
+        # self.play_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_play.png')))
+        # self.pause_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_pause.png')))
+        # self.space_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_space.png')))
+        # self.wifi_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_wifi.png')))
+        self.app_images = controller.app_images 
+        
         self.configure(bg=SPOT_BLACK)
         header_container = tk.Canvas(self, bg=SPOT_BLACK, highlightthickness=0, relief='ridge')
         header_container.grid(sticky='we')
         self.header_label = tk.Label(header_container, text ="sPot", font = LARGEFONT, background=SPOT_BLACK, foreground=SPOT_GREEN) 
         self.header_label.grid(sticky='we', column=1, row=0, padx=(0, 10))
-        self.play_indicator = tk.Label(header_container, image=self.space_image, background=SPOT_BLACK)
+        
+        # --- MODIFIED: Use the persistent references for initial setup ---
+        self.play_indicator = tk.Label(header_container, image=self.app_images['space'], background=SPOT_BLACK)
         self.play_indicator.grid(sticky='w', column=0, row=0, padx=(70 * SCALE,0))
-        self.wifi_indicator = tk.Label(header_container, image=self.space_image, background=SPOT_BLACK)
+        self.wifi_indicator = tk.Label(header_container, image=self.app_images['space'], background=SPOT_BLACK)
         self.wifi_indicator.grid(sticky='w', column=2, row=0, padx=(0,90 * SCALE))
+        # --- END MODIFIED ---
+
         header_container.grid_columnconfigure(1, weight=1)
         self.grid_columnconfigure(0, weight=1)
         divider = tk.Canvas(self)
@@ -393,8 +400,8 @@ class StartPage(tk.Frame):
         self.arrows=[]
         for x in range(6):
             item = tk.Label(listFrame, text =" " + str(x), justify=tk.LEFT, anchor="w", font = LARGEFONT, background=SPOT_BLACK, foreground=SPOT_GREEN, padx=(30 * SCALE))
-            imgLabel = tk.Label(listFrame, image=self.green_arrow_image, background=SPOT_BLACK)
-            imgLabel.image = self.green_arrow_image
+            imgLabel = tk.Label(listFrame, image=self.app_images['arrow_grn'], background=SPOT_BLACK)
+            imgLabel.image = self.app_images['arrow_grn'] 
             imgLabel.grid(row=x, column=1, sticky="nsw", padx = (0, 30))
             item.grid(row = x, column = 0, sticky="ew",padx = (10, 0))
             self.listItems.append(item)
@@ -424,14 +431,26 @@ class StartPage(tk.Frame):
     def hide_scroll(self):
         self.scrollFrame.grid_forget()
 
-    def set_header(self, header, now_playing = None, has_wifi = False):
-        truncd_header = header if len(header) < 20 else header[0:17] + "..."
-        self.header_label.configure(text=truncd_header)
-        play_image = self.space_image
-        play_image = self.play_image if NowPlayingInfo.is_playing else self.pause_image
+    def set_header(self, header=None, is_playing: bool = None, has_wifi: bool = False):
+        # Add a check to only update the header label if a string is provided
+        if header is not None:
+            truncd_header = header if len(header) < 20 else header[0:17] + "..."
+            self.header_label.configure(text=truncd_header)
+        # else: the header label keeps its previous value
+
+        # --- CRITICAL FIX: Use the central image repository ---
+        play_image = self.app_images['space'] # Use self.app_images['space']
+        if is_playing is not None:
+            play_image = self.app_images['play'] if is_playing else self.app_images['pause']
+        # --- END FIX ---
+        
         self.play_indicator.configure(image = play_image)
         self.play_indicator.image = play_image
-        wifi_image = self.wifi_image if has_wifi else self.space_image
+        
+        # --- CRITICAL FIX: Use the central image repository for Wi-Fi too ---
+        wifi_image = self.app_images['wifi'] if has_wifi else self.app_images['space']
+        # --- END FIX ---
+
         self.wifi_indicator.configure(image = wifi_image)
         self.wifi_indicator.image = wifi_image
     
@@ -443,10 +462,28 @@ class StartPage(tk.Frame):
         self.listItems[index].configure(background=bgColor, foreground=txtColor, text=truncd_text)
         arrow = self.arrows[index]
         arrow.grid(row=index, column=1, sticky="nsw", padx = (0, 30))
-        arrowImg = self.empty_arrow_image if not show_arrow else \
-            (self.black_arrow_image if line_type == LINE_HIGHLIGHT else self.green_arrow_image)
+        
+        # --- MODIFIED: Use the centrally stored images ---
+        if not show_arrow:
+            img_key = 'arrow_empty'
+        elif line_type == LINE_HIGHLIGHT:
+            img_key = 'arrow_blk'
+        else:
+            img_key = 'arrow_grn'
+        
+        # Retrieve the image from the persistent global dictionary
+        arrowImg = PERSISTENT_APP_IMAGES[img_key]
+        # --- END MODIFIED ---
+
         arrow.configure(background=bgColor, image=arrowImg)
-        arrow.image = arrowImg
+        
+        # --- CRITICAL FIX (Variation): Store the reference in a different way ---
+        # Instead of `arrow.image = arrowImg`, which might be fragile,
+        # use the widget's internal configuration management to ensure persistence.
+        
+        # This line should already be doing its job:
+        arrow.image = arrowImg 
+        
     
 def flattenAlpha(img):
     global SCALE
@@ -476,16 +513,10 @@ class tkinterApp(tk.Tk):
       
     def __init__(self, presenter_instance, *args, **kwargs):
         self.presenter = presenter_instance 
-        
-        # --- FIX 1: Only call Tk init ONCE ---
         tk.Tk.__init__(self, *args, **kwargs) 
         
-        self._after_id = None 
-        self._is_closing = False
-        
-        self.protocol("WM_DELETE_WINDOW", self.on_app_close)
-
-        global LARGEFONT, MED_FONT, SCALE
+        # --- FIX 2: CALCULATE SCALE FIRST AND DECLARE GLOBALS ---
+        global SCALE
         
         self.OS_TYPE = platform.system()
         
@@ -495,25 +526,58 @@ class tkinterApp(tk.Tk):
         else:
             self.attributes('-fullscreen', True)
             SCALE = self.winfo_screenheight() / 930
+        # --- END FIX 2 ---
 
+        # --- FIX 3: Define app_images AFTER SCALE IS SET ---
+        global PERSISTENT_APP_IMAGES
+        PERSISTENT_APP_IMAGES = {
+            'arrow_grn': ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_grn.png'))),
+            'arrow_blk': ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_blk.png'))),
+            'arrow_empty': ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_empty.png'))),
+            'play': ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_play.png'))),
+            'pause': ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_pause.png'))),
+            'space': ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_space.png'))),
+            'wifi': ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_wifi.png'))),
+        }
+        
+        # Point the instance variable to the global dictionary
+        self.app_images = PERSISTENT_APP_IMAGES 
+        
+        self._after_id = None 
+        self._is_closing = False
+        
+        self.protocol("WM_DELETE_WINDOW", self.on_app_close)
+
+        # Keep the font definitions (they rely on the correct SCALE calculation above)
+        global LARGEFONT, MED_FONT 
         LARGEFONT =("ChicagoFLF", int(72 * SCALE))
         MED_FONT =("ChicagoFLF", int(52 * SCALE))
         
-
-        self.container = tk.Frame(self)   
+        self.container = tk.Frame(self)  
         self.container.pack(side = "top", fill = "both", expand = True)  
-        self.now_playing_frame = NowPlayingFrame(parent=self.container, presenter=self.presenter) 
-        self.now_playing_frame.grid(row=0, column=0, sticky="nsew")
+
+        # REMOVE the problematic separate now_playing_frame initialization here, 
+        # it is created in the loop below anyway.
+        # self.now_playing_frame = NowPlayingFrame(parent=self.container, presenter=self.presenter) 
+        # self.now_playing_frame.grid(row=0, column=0, sticky="nsew")
         
         self.container.grid_rowconfigure(0, weight = 1) 
         self.container.grid_columnconfigure(0, weight = 1) 
    
         self.frames = {}   
    
+        self.frames = {}   
+   
         for F in (StartPage, NowPlayingFrame, SearchFrame): 
-            frame = F(self.container, self.presenter)
+            frame = F(self.container, self) 
             self.frames[F] = frame  
             frame.grid(row = 0, column = 0, sticky ="nsew") 
+   
+        self.show_frame(StartPage) 
+        
+        # --- FIX: Re-add the specific attribute needed by main() ---
+        # Get the instance from the frames dictionary
+        self.now_playing_frame = self.frames[NowPlayingFrame]
    
         self.show_frame(StartPage) 
     

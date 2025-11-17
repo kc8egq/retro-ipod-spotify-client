@@ -1,7 +1,7 @@
 # app_datastore.py
 import logging
 import Model.datastore # Assuming this handles the raw Redis connection
-from Model.domain_objects import UserDevice,NowPlayingInfo,GetPlaybackState # Import the objects defined above
+from Model.domain_objects import UserDevice # Import the objects defined above
 from Constants.constants import CACHE_KEY_PLAYBACK_STATE
 logger = logging.getLogger(__name__)
 
@@ -14,7 +14,6 @@ class AppDatastore:
         self.saved_artists = []
         self.saved_playlists = []
         self.saved_shows = []
-        self.now_playing = NowPlayingInfo
         self.current_user_playlist_object = []
         self.devices = []
 

@@ -256,15 +256,6 @@ class SpotifyService:
         return (UserShow(show.get('name'), publisher, len(episodes), show.get('uri')), episodes)
     
     def refresh_data(self):
-        # We need access to the low-level Redis DAO, either via DATASTORE or a new self variable
-        # Assuming DATASTORE has a public access to the raw redis client 'r'
-        # Or better yet, move flushdb functionality into a method in AppDatastore
-        # For now, let's assume AppDatastore handles it.
-        # DATASTORE.clear() # This clears the in-memory lists, but maybe not the DB
-
-        # If you meant to flush the DB: 
-        # DATASTORE._redis_datastore.r.flushdb() # This assumes _redis_datastore is public/accessible
-
         logger.info("Starting saved tracks refresh...")
         logger.info("Fetching Saved Tracks")
 
@@ -277,9 +268,6 @@ class SpotifyService:
                     track = item.get('track')
                     if track:
                         total_index = idx + offset
-                        # Access redis via DATASTORE or a dedicated method
-                        # DATASTORE._redis_datastore.setSavedTrack(total_index, UserTrack(...))
-                        # Or better, define setSavedTrack in AppDatastore
                         DATASTORE.setSavedTrack(total_index, UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
 
                 offset += self.PAGE_SIZE
@@ -290,60 +278,6 @@ class SpotifyService:
 
         except spotipy.exceptions.SpotifyException as e:
             logger.error(f"Error fetching saved tracks: {e}", exc_info=True)
-
-        # logger.info(f"Saved Tracks fetched: {_redis_datastore.getSavedTrackCount()}")
-    # def fetch_followed_albums_and_cache(self):
-    #         logger.info("Fetching Saved Albums")
-    #         try:
-    #             results = self.sp.current_user_saved_albums(limit=PAGE_SIZE)
-    #             totalindex = 0
-    #             offset = 0
-
-    #             while results and results.get('items'):
-    #                 for idx, item in enumerate(results['items']):
-    #                     album, tracks = parse_album(item['album'])
-    #                     if album:
-    #                         DATASTORE.set_album(album, tracks, index=idx + offset)
-    #                         totalindex += 1
-    #                 if results.get('next'):
-    #                     offset += PAGE_SIZE
-    #                     results = self.sp.next(results)
-    #                 else:
-    #                     results = None
-    #         except spotipy.exceptions.SpotifyException as e:
-    #             logger.error(f"Error fetching saved albums: {e}", exc_info=True)
-
-    #         logger.info(f"Saved Alblums fetched: {DATASTORE.get_album_count()}")
-    
-    def fetch_user_playlists_and_cache(self):
-        logger.info("Fetching Followed Artists and caching locally.")  
-        try:
-            offset = 0
-            # Initial call
-            results = self.sp.current_user_playlists(limit=PAGE_SIZE)
-
-            while results:
-                for idx, item in enumerate(results['items']):
-                    total_index = idx + offset 
-                    DATASTORE.set_current_user_playlist(total_index, CurrentUserPlaylist(item['id'], item['name'], item['owner'], item['public'], item['collaborative'], item['tracks'], item['images'])) 
-                    logger.debug(f"Adding Playlist Name: {item['name']} Owner: {item['owner']}")
-                offset += PAGE_SIZE
-                
-                # Check if there is a next page
-                if results.get('next'):
-                    # Pass the entire results dictionary to get the next page
-                    results = self.sp.next(results) 
-                else:
-                    results = None # No more pages, exit the loop
-            
-            logger.info(f"Successfully cached playlists.")
-
-        except spotipy.exceptions.SpotifyException as e:
-            logger.error(f"Error fetching playlists: {e}", exc_info=True)
-        except Exception as e:
-            logger.error(f"An unexpected error occurred during playlist fetch: {e}", exc_info=True)
-            
-        logger.info(f"Followed Playlists fetched: {DATASTORE.get_current_user_playlist_count()}")
     
     def fetch_followed_artists_and_cache(self):
             logger.info("Fetching Followed Artists and caching locally.")

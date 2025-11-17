@@ -58,78 +58,13 @@ class UserShow():
     def __str__(self):
         return self.name + " - " + self.publisher
 
-class UserArtist():
-    __slots__ = ['id', 'name', 'genres','uri']
-    def __init__(self, id, name, genres,uri):
-        self.id = id
-        self.name = name
-        self.genres = genres
-        self.uri = uri
-
-class CurrentUserPlaylist(): 
-    __slots__ = ['id', 'name', 'owner', 'public', 'collaborative', 'tracks', 'images']
-    def __init__(self, id, name, owner, public,collaborative,tracks,images):
-        self.id = id
-        self.name = name
-        self.owner = owner
-        self.public = public
-        self.collaborative = collaborative
-        self.tracks = tracks
-        self.images = images
-    def __str__(self):
-        return self.name
-
 class SearchResults():
     __slots__ = ['tracks', 'artists', 'albums', 'album_track_map']
     def __init__(self, tracks, artists, albums, album_track_map):
         self.tracks = tracks
         self.artists = artists
         self.albums = albums
-        self.album_track_map = album_track_map
-        
-@dataclass
-class NowPlayingInfo():
-    # Use __slots__ for memory efficiency if you have many instances
-    __slots__ = ['currently_playing_type','title', 'name', 'track_uri', 'artist', 'album', 
-                 'duration', 'is_playing', 'progress', 'context_name', 'track_index', 
-                 'timestamp', 'total_episodes', 'error_message']
-
-    # Set default values to None in the definition:
-    def __init__(self, title=None, name=None, track_uri=None, artist=None, album=None, 
-                 duration=None, is_playing=None, progress=None, context_name=None, 
-                 track_index=None, timestamp=None, total_episodes=None, error_message=None):
-        self.currently_playing_type = None
-        self.title = title
-        self.name = name
-        self.album = album
-        self.error_message=""
-        
-        if track_uri is None:
-            self.track_uri = [] # Default to an empty list
-        else:
-            # Ensure the input is treated as a list of strings if provided
-            self.track_uri = track_uri if isinstance(track_uri, list) else [track_uri]
-        self.artist = artist
-        self.duration = duration
-        self.is_playing = is_playing
-        self.progress = progress
-        self.context_name = context_name
-        self.track_index = track_index
-        self.timestamp = timestamp
-        self.total_episodes =total_episodes
-        self.error_message = error_message  
-        
-    @classmethod
-    def clear_info(cls):
-        cls.track_name = None
-        cls.artist_name = None
-        cls.currently_playing_type = None
-        cls.error_message = None
-        
-    @classmethod
-    def set_error(cls, message):
-        cls.clear_info() # Clear normal info
-        cls.error_message = message
+        self.album_track_map = album_track_map        
         
 class UserPlaylist(): 
     __slots__ = ['name', 'idx', 'uri', 'track_count']
