@@ -1,5 +1,6 @@
 import logging
 import os
+from Model.album_service import AlbumService
 from dotenv import load_dotenv
 load_dotenv()
 from Constants.constants import LOG_DIR, LOG_LEVEL, UDP_IP, UDP_PORT
@@ -43,6 +44,7 @@ from select import select
 from Model.playback_service import PlaybackService
 
 playback_service = PlaybackService(spotify_client=SPOTIFY_SERVICE.sp)
+#album_service = AlbumService(spotify_client=SPOTIFY_SERVICE.sp) # <-- Initialize AlbumService here
 
 def initiate_external_spotify_poll():
     """
@@ -57,7 +59,8 @@ def main():
     from Presenter.view_interface import ISpotifyView
     # 1. Initialize the top-level application instance (View)
     presenter = AppPresenter(view=None, app_instance=None)
-    
+    #album_service=AlbumService(view=None, app_instance=None)
+
     # 2. Initialize the Presenter, linking View and Model
     app = tkinterApp(presenter_instance=presenter) 
     

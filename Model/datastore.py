@@ -17,11 +17,11 @@ class Datastore():
     def get_saved_track_count(self):
         return len(self.r.keys("track:*"))
 
-    def get_artist_count(self):
-        return len(self.r.keys("artist:*"))
+    # def get_artist_count(self):
+    #     return len(self.r.keys("artist:*"))
 
-    def get_album_count(self):
-        return len(self.r.keys("album-index:*"))
+    # def get_album_count(self):
+    #     return len(self.r.keys("album-index:*"))
 
     def get_new_releases_count(self):
         return len(self.r.keys("nr-index:*"))
@@ -43,12 +43,12 @@ class Datastore():
         if (index > -1):
             self.r.set(f"nr-index:{index}", album_id)
 
-    def set_album(self, album, tracks, index=-1):
-        album_id = album.uri.split(":")[-1]
-        self.r.set(f"album-uri:{album_id}", pickle.dumps(album))
-        self.r.set(f"album-tracks:{album_id}", pickle.dumps(tracks))
-        if (index > -1):
-            self.r.set("album-index:"+str(index), album_id)
+    # def set_album(self, album, tracks, index=-1):
+    #     album_id = album.uri.split(":")[-1]
+    #     self.r.set(f"album-uri:{album_id}", pickle.dumps(album))
+    #     self.r.set(f"album-tracks:{album_id}", pickle.dumps(tracks))
+    #     if (index > -1):
+    #         self.r.set("album-index:"+str(index), album_id)
 
     def set_playlist(self, playlist, tracks, index=-1):
         playlist_id = playlist.uri.split(":")[-1]
@@ -56,9 +56,6 @@ class Datastore():
         self.r.set(f"playlist-tracks:{playlist_id}", pickle.dumps(tracks))
         if index > -1:
             self.r.set(f"playlist-index:{index}", playlist_id)
-
-    def set_artist(self, index, artist):
-        self.r.set(f"artist:{index}", pickle.dumps(artist))
         
     def set_current_user_playlist(self, index,current_user_playlist):
         try:
@@ -110,20 +107,20 @@ class Datastore():
             return pickle.loads(tracks)
         return []
 
-    @lru_cache(maxsize=50)
-    def get_album(self, index):
-        album_uri = self.r.get("album-index:"+str(index))
-        if (album_uri is None):
-            return None
-        return self.get_album_uri(album_uri.decode('utf-8'))
+    # @lru_cache(maxsize=50)
+    # def get_album(self, index):
+    #     album_uri = self.r.get("album-index:"+str(index))
+    #     if (album_uri is None):
+    #         return None
+    #     return self.get_album_uri(album_uri.decode('utf-8'))
 
-    @lru_cache(maxsize=50)
-    def get_album_uri(self, uri):
-        album_id = str(uri).split(":")[-1]
-        pickled_pl = self.r.get(f"album-uri:{album_id}")
-        if (not pickled_pl):
-            return None
-        return pickle.loads(pickled_pl)
+    # @lru_cache(maxsize=50)
+    # def get_album_uri(self, uri):
+    #     album_id = str(uri).split(":")[-1]
+    #     pickled_pl = self.r.get(f"album-uri:{album_id}")
+    #     if (not pickled_pl):
+    #         return None
+    #     return pickle.loads(pickled_pl)
     
     @lru_cache(maxsize=50)
     def get_new_release(self, index):
@@ -156,13 +153,13 @@ class Datastore():
         
         return None
 
-    @lru_cache(maxsize=50)
-    def get_album_uri(self, uri):
-        album_id = str(uri).split(":")[-1]
-        pickled_pl = self.r.get(f"album-uri:{album_id}")
-        if (not pickled_pl):
-            return None
-        return pickle.loads(pickled_pl)
+    # @lru_cache(maxsize=50)
+    # def get_album_uri(self, uri):
+    #     album_id = str(uri).split(":")[-1]
+    #     pickled_pl = self.r.get(f"album-uri:{album_id}")
+    #     if (not pickled_pl):
+    #         return None
+    #     return pickle.loads(pickled_pl)
 
     @lru_cache(maxsize=50)
     def get_new_release_uri(self, uri):
@@ -172,16 +169,16 @@ class Datastore():
             return None
         return pickle.loads(pickled_pl)
 
-    def get_artist(self, index):
-        # The arguments list is already correct: takes 'self' and 'index'
-        pickled_pl = self.r.get(f"{CACHE_KEY_ARTIST}:{index}")
+    # def get_artist(self, index):
+    #     # The arguments list is already correct: takes 'self' and 'index'
+    #     pickled_pl = self.r.get(f"{CACHE_KEY_ARTIST}:{index}")
         
-        # You also have a potential error here if pickled_pl is None
-        if pickled_pl:
-            return pickle.loads(pickled_pl)
-        else:
-            self.logger.warning(f"Artist not found at index {index}")
-            return None # Must handle missing data gracefully
+    #     # You also have a potential error here if pickled_pl is None
+    #     if pickled_pl:
+    #         return pickle.loads(pickled_pl)
+    #     else:
+    #         self.logger.warning(f"Artist not found at index {index}")
+    #         return None # Must handle missing data gracefully
 
     def set_saved_track(self, index, track):
         self.r.set(f"track:{index}", pickle.dumps(track))
@@ -319,5 +316,7 @@ class Datastore():
         return self.r.get(key)
     
     def set_artists(self,key,json_data):
-        self.logger.debug(f"Setting key {key} in datastore with data: {json_data}")
+        self.r.set(key, json_data)
+        
+    def set_albums(self,key,json_data):
         self.r.set(key, json_data)

@@ -418,27 +418,27 @@ def refresh_data():
 
     logger.info(f"Saved Tracks fetched: {_redis_datastore.getSavedTrackCount()}")
 
-    logger.info("Fetching Followed Artists ")
-    try:
-        offset = 0
-        results = sp.current_user_followed_artists(limit=pageSize)
+    # logger.info("Fetching Followed Artists ")
+    # try:
+    #     offset = 0
+    #     results = sp.current_user_followed_artists(limit=pageSize)
         
-        while results:
-            for idx, item in enumerate(results['artists']['items']):
-                total_index = idx + offset 
-                _redis_datastore.setArtist(total_index, UserArtist(item['name'], item['uri']))
+    #     while results:
+    #         for idx, item in enumerate(results['artists']['items']):
+    #             total_index = idx + offset 
+    #             _redis_datastore.setArtist(total_index, UserArtist(item['name'], item['uri']))
             
-            offset += pageSize
+    #         offset += pageSize
             
-            if results.get('artists', {}).get('next'):
-                results = sp.next(results['artists'])
-            else:
-                results = None
+    #         if results.get('artists', {}).get('next'):
+    #             results = sp.next(results['artists'])
+    #         else:
+    #             results = None
                 
-    except spotipy.exceptions.SpotifyException as e:
-        logger.error(f"Error fetching followed artists: {e}", exc_info=True)
+    # except spotipy.exceptions.SpotifyException as e:
+    #     logger.error(f"Error fetching followed artists: {e}", exc_info=True)
 
-    logger.info(f"Followed Artists fetched: {_redis_datastore.getArtistCount()}")
+    # logger.info(f"Followed Artists fetched: {_redis_datastore.getArtistCount()}")
 
     logger.info("Fetching Playlists")
     try:
@@ -464,27 +464,27 @@ def refresh_data():
 
     logger.info(f"Playlists fetched: {_redis_datastore.getPlaylistCount()}")
  
-    logger.info("Fetching Saved Albums")
-    try:
-        results = sp.current_user_saved_albums(limit=pageSize)
-        totalindex = 0
-        offset = 0
+    # logger.info("Fetching Saved Albums")
+    # try:
+    #     results = sp.current_user_saved_albums(limit=pageSize)
+    #     totalindex = 0
+    #     offset = 0
 
-        while results and results.get('items'):
-            for idx, item in enumerate(results['items']):
-                album, tracks = parse_album(item['album'])
-                if album:
-                    _redis_datastore.setAlbum(album, tracks, index=idx + offset)
-                    totalindex += 1
-            if results.get('next'):
-                offset += pageSize
-                results = sp.next(results)
-            else:
-                results = None
-    except spotipy.exceptions.SpotifyException as e:
-        logger.error(f"Error fetching saved albums: {e}", exc_info=True)
+    #     while results and results.get('items'):
+    #         for idx, item in enumerate(results['items']):
+    #             album, tracks = parse_album(item['album'])
+    #             if album:
+    #                 _redis_datastore.setAlbum(album, tracks, index=idx + offset)
+    #                 totalindex += 1
+    #         if results.get('next'):
+    #             offset += pageSize
+    #             results = sp.next(results)
+    #         else:
+    #             results = None
+    # except spotipy.exceptions.SpotifyException as e:
+    #     logger.error(f"Error fetching saved albums: {e}", exc_info=True)
 
-    logger.info(f"Saved Alblums fetched: {_redis_datastore.getAlbumCount()}")
+    # logger.info(f"Saved Alblums fetched: {_redis_datastore.getAlbumCount()}")
 
     logger.info("Fetching New Releases")
     try:

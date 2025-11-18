@@ -3,7 +3,7 @@ import abc
 from typing import Any, Dict
 from pydantic import BaseModel
 from typing import Optional, Union
-from Model.domain_objects import GetPlaybackState,Artists
+from Model.domain_objects import GetPlaybackState,Artists, SavedAlbums
 
 class ISpotifyView(abc.ABC):
     """Abstract Base Class (Interface) for the Spotify View."""
@@ -14,6 +14,7 @@ class ISpotifyView(abc.ABC):
         Presents the retrieved playback state data in the UI using the Pydantic model.
         """
         pass
+
 class IArtists(abc.ABC):    
     @abc.abstractmethod
     def fetch_user_artists(self, artists_info: Artists):
@@ -21,4 +22,12 @@ class IArtists(abc.ABC):
         Presents the retrieved playback state data in the UI using the Pydantic model.
         """
         pass
-    
+ 
+class IAlbums(abc.ABC):    
+    @abc.abstractmethod
+    def fetch_user_albums(self, albums_info: SavedAlbums):
+        """
+        Presents the retrieved albums state data in the UI using the Pydantic model.
+        """
+        pass
+        

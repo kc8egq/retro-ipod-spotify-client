@@ -1,9 +1,10 @@
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional, Union
 from Constants.constants import NOW_PLAYING_RENDER
 import json
 from typing import Dict, Any, List, Optional, Union
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, RootModel
 
 class UserDevice():
     __slots__ = ['id', 'is_active', 'is_private_session','is_restricted','name','type','volume_percent','supports_volume']
@@ -27,16 +28,6 @@ class UserTrack():
         self.uri = uri
     def __str__(self):
         return self.title + " - " + self.artist + " - " + self.album
-
-class UserAlbum():
-    __slots__ = ['name', 'artist', 'track_count', 'uri']
-    def __init__(self, name, artist, track_count, uri):
-        self.name = name
-        self.artist = artist
-        self.uri = uri
-        self.track_count = track_count
-    def __str__(self):
-        return self.name + " - " + self.artist
 
 class UserEpisode():
     __slots__ = ['name', 'publisher', 'show', 'uri']
@@ -76,76 +67,6 @@ class UserPlaylist():
 
     def __str__(self):
         return self.name
-
-class NowPlayingPage():
-    def __init__(self, previous_page, header, command):
-        self.has_sub_page = False
-        self.previous_page = previous_page
-        self.command = command
-        self.header = header
-        self.live_render = NowPlayingRendering()
-        self.is_title = False
-
-    def nav_up(self):
-        pass
-
-    def nav_down(self):
-        pass
-
-    def nav_select(self):
-        return self
-
-    def nav_back(self):
-        return self.previous_page
-
-    def render(self):
-        if (not self.command.has_run):
-            self.command.run()
-        return self.live_render
-
-class Rendering():
-    def __init__(self, type):
-        self.type = type
-
-    def unsubscribe(self):
-        pass
-
-class NowPlayingRendering(Rendering):
-    def __init__(self):
-        super().__init__(NOW_PLAYING_RENDER)
-        self.callback = None
-        self.after_id = None
-
-    def subscribe(self, app, callback):
-        if callback == self.callback:
-            return
-        new_callback = self.callback is None
-        self.callback = callback
-        self.app = app
-        if new_callback:
-            self.refresh()
-
-    def refresh(self):
-        if not self.callback:
-            return
-        if self.after_id:
-            self.app.after_cancel(self.after_id)
-        self.callback(SpotifyService.spotify_manager.DATASTORE.now_playing)
-        self.after_id = self.app.after(500, lambda: self.refresh())
-
-    def unsubscribe(self):
-        super().unsubscribe()
-        self.callback = None
-        self.app = None
-
-class NowPlayingCommand():
-    def __init__(self, runnable = lambda:()):
-        self.has_run = False
-        self.runnable = runnable
-    
-    def run(self):
-        self.has_run = True
-        self.runnable()
 
 class CopyRights(BaseModel):
     "array of Copyright Object"
@@ -395,3 +316,28 @@ class GetPlaybackState(BaseModel):
     
 class TopTracksResponse(BaseModel):
     tracks: List[Track]
+
+class SavedAlbumObject(BaseModel):
+    added_at: datetime
+    album: Album
+    
+class SavedAlbums(BaseModel):
+    href: str
+    limit: int
+    offset: int
+    total: int
+    next: Optional[str] = None
+    previous: Optional[str] = None
+    # This 'items' field is the list you were trying to validate directly before
+    items: List[SavedAlbumObject]
+    
+class AlbumTracks(BaseModel):
+    href: str
+    limit: int
+    next: Optional[str]
+    offset: int
+    previous: Optional[str]
+    total: int
+    items: List[Track]
+    
+        

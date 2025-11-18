@@ -17,9 +17,9 @@ class AppDatastore:
         self.current_user_playlist_object = []
         self.devices = []
 
-    def get_artist_count(self):
-        """Retrieves the count of saved artists from the Redis datastore."""
-        return self._redis_datastore.get_artist_count()
+    # def get_artist_count(self):
+    #     """Retrieves the count of saved artists from the Redis datastore."""
+    #     return self._redis_datastore.get_artist_count()
     
     def set_playback_state(self, key, state_model, cache_ttl):
 
@@ -34,13 +34,13 @@ class AppDatastore:
     
     def set_artists(self,key,json_data):
         self._redis_datastore.set_artists(key, json_data)
-        
-    def set_artist(self, index, artist_object): # Use set_artist
-        self._redis_datastore.set_artist(index, artist_object)
     
-    def get_artist(self,index):
-        """Retrieves the count of saved artists from the Redis datastore."""
-        return self._redis_datastore.get_artist(index)
+    def set_albums(self,key,json_data):
+        self._redis_datastore.set_albums(key, json_data)
+    
+    # def get_artist(self,index):
+    #     """Retrieves the count of saved artists from the Redis datastore."""
+    #     return self._redis_datastore.get_artist(index)
     # All methods now reference self._redis_datastore instead of the global variable
     def get_all_saved_albums(self):
         logging.info("Retrieving all saved albums.")
@@ -68,8 +68,8 @@ class AppDatastore:
     def get_playlist_tracks(self):
         return self._redis_datastore.get_playlist_tracks()
     
-    def get_album_count(self):
-        return self._redis_datastore.get_album_count()
+    # def get_album_count(self):
+    #     return self._redis_datastore.get_album_count()
     
     def get_current_user_playlist_count(self):
         return self._redis_datastore.get_current_user_playlist_count()   
@@ -83,11 +83,11 @@ class AppDatastore:
     def set_playlist(self,playlist_obj,fetched_tracks):
         self._redis_datastore.set_playlist(playlist_obj,fetched_tracks)
         
-    def get_album_uri(self,uri):
-        self._redis_datastore.get_album_uri(uri)
+    # def get_album_uri(self,uri):
+    #     self._redis_datastore.get_album_uri(uri)
         
-    def set_album(self,album,tracks):
-        self._redis_datastore.set_album(album,tracks)
+    # def set_album(self,album,tracks):
+    #     self._redis_datastore.set_album(album,tracks)
         
     def get_active_device_from_cache(self):
         return self._redis_datastore.get_active_device_from_cache()

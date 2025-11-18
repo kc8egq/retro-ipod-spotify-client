@@ -1,13 +1,13 @@
 import logging
 
-from Model.domain_objects import Artists, Cursors, TopTracksResponse
+from Model.domain_objects import Artists, Cursors, SavedAlbums, TopTracksResponse
 logger = logging.getLogger(__name__)
 
 from Constants.constants import MENU_PAGE_SIZE,LINE_NORMAL,LINE_HIGHLIGHT,NOW_PLAYING_RENDER,MENU_RENDER_TYPE,SEARCH_RENDER
 import re as re
 from functools import lru_cache 
 from Model.app_state import SPOTIFY_SERVICE, DATASTORE 
-from Presenter.view_interface import IArtists
+from Presenter.view_interface import IAlbums, IArtists
 
 class LineItem():
     def __init__(self, title = "", line_type = LINE_NORMAL, show_arrow = False):
@@ -535,30 +535,112 @@ class ArtistsTopTracks(MenuPage):
             logger.warning("Could not determine selected track URI or presenter not available.")
 
     
-class AlbumsPage(MenuPage):
-    def __init__(self, previous_page):
+class AlbumsPage(MenuPage,IAlbums):
+    def __init__(self, previous_page,albums_info=None):
         super().__init__("Albums", previous_page, has_sub_page=True)
-            
-    def get_content(self):
-        logger.info("AlbumsPage.get_content called.")
-        albums = DATASTORE.get_all_saved_albums()
-        logger.info(f"AlbumsPage.get_content returned {len(albums)} albums.")
-        return albums
-
+        self.albums_info = albums_info or SavedAlbums(
+            href="",
+            limit=0,
+            # Add the missing 'offset' field required by Pydantic
+            offset=0,
+            next=None,
+            # Remove the 'cursors' field (it's for a different API endpoint/schema)
+            # cursors=Cursors(after=None, before=None),
+            total=0,
+            items=[]
+        )
+          
     def total_size(self):
-        return DATASTORE.get_album_count()
-        
-    def page_at(self, index):
-        logger.info(f"AlbumsPage.page_at({index}) called.")
-        try:
-            album_data = self.get_content()[index]
-            album_name = album_data['album'].name
-            logger.info(f"Creating SingleAlbumPage for album '{album_name}'.")
-            return SingleAlbumPage(album_data, self)
-        except IndexError:
-            logger.error(f"IndexError: Invalid index {index} for albums list.")
-            return ErrorPage("Album not found", self)
+        # This will safely return 0 if the data hasn't been loaded yet
+        return len(self.albums_info.items) 
 
+    def page_at(self, index):
+        albums_items_list = self.albums_info.items 
+        logger.info(f"Yo! Total albums in list: {len(albums_items_list)}")
+        
+        # 1. Get the specific SavedAlbumObject instance at the index
+        saved_album_object = albums_items_list[index]
+        
+        # A SavedAlbumObject has an 'album' attribute which is an 'Album' object
+        album_data = saved_album_object.album 
+        
+        # 2. Pass the correct album details to the sub-page
+        # AlbumsTracks currently takes artist_name and artist_uri
+        # You need to pass album_name and album_uri instead, and potentially rename 
+        # the parameters in AlbumsTracks' init method for clarity.
+
+        # Assuming AlbumsTracks is flexible with parameter names for a moment:
+        return AlbumsTracks(
+            previous_page=self, 
+            album_name=album_data.name,  
+            album_uri=album_data.uri     
+        )
+
+
+    def fetch_user_albums(self, albums_info: SavedAlbums):
+        logger.info(f"Joe Boo Say: {len(albums_info)} Artists called")
+        self.albums_info = albums_info
+        return self.albums_info.items 
+
+    def update_albums_data(self, validated_albums_data: SavedAlbums):
+        self.albums_info = validated_albums_data
+        logger.info(f"AlbumsPage data updated with {len(self.albums_info.items)} albums.")
+    
+    def get_pages(self):
+        """Returns the list of items (Artist objects) to be displayed in the menu."""
+        # self.artists_info is the Pydantic 'Artists' model
+        # .items is the list of individual 'Artist' objects
+        return [item.album.name for item in self.albums_info.items]
+
+class AlbumsTracks(MenuPage):
+    # Renamed parameters for clarity
+    def __init__(self, previous_page, album_name, album_uri, tracks_data=None):
+        # We set the header dynamically based on the album
+        super().__init__(f"{album_name} Tracks", previous_page, has_sub_page=False)
+        self.album_uri = album_uri # Storing the album URI
+        self.tracks_data = tracks_data
+        
+        logger.info(f"Album name: {album_name}")
+        logger.info(f"Album URI: {album_uri}")   
+        
+    def total_size(self):
+        if self.tracks_data:
+            return len(self.tracks_data.items) # FIX: Use .items
+        return 0
+
+    def page_at(self, index):
+        if self.tracks_data and 0 <= index < self.total_size():
+            selected_track = self.tracks_data.items[index] # FIX: Use .items
+            # Returns a string (the URI)
+            return selected_track.uri 
+        return None
+
+    def get_pages(self):
+        if self.tracks_data:
+            return [track.name for track in self.tracks_data.items] # FIX: Use .items
+        return ["Loading Tracks..."]
+    
+    def update_tracks_data(self, tracks_response: TopTracksResponse):
+         self.tracks_data = tracks_response  
+    
+    def nav_select(self):
+        return self.page_at(self.index)
+    
+    def on_play_pressed(self, presenter):
+        """Plays the currently selected track on this page."""
+        selected_track_uri = self.page_at(self.index) # Gets the URI for the current index
+        
+        if selected_track_uri and presenter:
+            logger.info(f"Attempting to play track: {selected_track_uri}")
+            # Call the presenter's method to start playback
+            # Assuming the presenter has a method like play_track(uri)
+            presenter.play_track(selected_track_uri)
+            presenter.show_now_playing_page()
+
+        else:
+            logger.warning("Could not determine selected track URI or presenter not available.")
+    
+        
 class NewReleasesPage(MenuPage):
     def __init__(self, previous_page):
         super().__init__("New Releases", previous_page, has_sub_page=True)

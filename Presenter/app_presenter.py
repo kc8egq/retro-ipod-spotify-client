@@ -8,11 +8,12 @@ from Model.system_utils import screen_wake
 from Constants.constants import MENU_PAGE_SIZE
 logger = logging.getLogger(__name__)
 from View.view import SearchFrame, StartPage, NowPlayingFrame
-from View.view_pages import ArtistsPage, ArtistsTopTracks, SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage
+from View.view_pages import AlbumsPage, AlbumsTracks, ArtistsPage, ArtistsTopTracks, SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage
 from Model.system_utils import run_async_task
-from Model.domain_objects import UserTrack,UserPlaylist,UserAlbum,UserDevice,GetPlaybackState,TopTracksResponse
+from Model.domain_objects import SavedAlbums, UserTrack,UserPlaylist,UserDevice,GetPlaybackState,TopTracksResponse
 from Model.playback_service import PlaybackService
 from Model.artist_service import ArtistService
+from Model.album_service import AlbumService
     
 class AppPresenter:
     def __init__(self, view: ISpotifyView, app_instance =None):
@@ -27,6 +28,7 @@ class AppPresenter:
         self.spotify_service = SPOTIFY_SERVICE
         self.playback_service = PlaybackService(SPOTIFY_SERVICE)
         self.artist_service =  ArtistService(SPOTIFY_SERVICE)
+        self.albums_service =  AlbumService(SPOTIFY_SERVICE)
         self.playback_state = None 
 
 
@@ -46,15 +48,18 @@ class AppPresenter:
         This is the logical entry point for the app flow.
         """
         logger.info("Application starting: Initializing cache and first page.")
-        self.load_initial_data_cache() 
+        #self.load_initial_data_cache() 
         self.current_page = RootPage(None)         
         self.render(self.current_page.render())
-        validated_artists_data = self.load_initial_data_cache() 
+        validated_artists_data = self.load_artists_data_cache() 
+        validated_albums_data = self.load_albums_data_cache()
         for page in self.current_page.get_pages():
             if isinstance(page, ArtistsPage):
                 page.update_artists_data(validated_artists_data)
-                break
-        
+                # break
+            if isinstance(page, AlbumsPage):
+                page.update_albums_data(validated_albums_data)
+                # break
         # 4. Continue with rendering the page
         self.render(self.current_page.render())
 
@@ -289,6 +294,24 @@ class AppPresenter:
                     # If data fetch fails, don't change the current page
                     return 
 
+            elif isinstance(next_page, AlbumsTracks):
+                logger.info(f"Handling navigation to AlbumsTracks page for URI: {next_page.album_uri}")
+                
+                # Extract the pure Spotify ID from the URI (e.g., 'spotify:album:...')
+                album_id = next_page.album_uri.split(':')[-1]
+
+                # Use the service to fetch the data (assuming self.album_service exists)
+                album_tracks_data = self.albums_service.fetch_album_tracks(album_id)
+
+                if album_tracks_data:
+                    # Update the page object instance with the data before rendering
+                    next_page.update_tracks_data(album_tracks_data)
+                else:
+                    logger.warning("Failed to fetch album tracks data. Reverting navigation.")
+                    return 
+
+
+
             # If we successfully determined the next page (and possibly updated its data)
             # Unsubscribe the previous page's rendering (if necessary)
             if self.current_page.render() and hasattr(self.current_page.render(), 'unsubscribe'):
@@ -331,14 +354,24 @@ class AppPresenter:
         self.current_page.nav_down()
         self.render(self.current_page.render())
 
-    def load_initial_data_cache(self):
-        """Loads necessary data into the cache asynchronously on startup."""
-        logger.info("Starting initial data cache load...")
+    def load_artists_data_cache(self):
+        """Loads necessary artists data into the cache asynchronously on startup."""
+        logger.info("Starting artists data cache load...")
 
-        self.playback_service.fetch_and_cache_current_state()
+        #self.playback_service.fetch_and_cache_current_state()
         artists_data = self.artist_service.fetch_followed_artists_and_cache()
-        logger.info("Finished initial data cache load.")
+        logger.info("Finished artist data cache load.")
         return artists_data
+    
+    def load_albums_data_cache(self):
+        # This should call your Spotify client/cache to get the RAW dictionary data
+        raw_data = self.albums_service.fetch_followed_albums_and_cache()
+        
+        if raw_data:
+            # Validate the raw dictionary response from the API
+            validated_model = SavedAlbums.model_validate(raw_data) 
+            return validated_model
+        return None
     
     def periodic_now_playing_update(self):
         """Fetches and updates the 'now playing' information."""
@@ -361,15 +394,6 @@ class AppPresenter:
             track = item['track']
             tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))    
         return (UserPlaylist(results['name'], 0, results['uri'], len(tracks)), tracks)
-
-    def get_album(self, id):
-        results = SPOTIFY_SERVICE.album(id)
-        album = results['name']
-        artist = results['artists'][0]['name']
-        tracks = []
-        for _, item in enumerate(results['tracks']['items']):
-            tracks.append(UserTrack(item['name'], artist, album, item['uri']))
-        return (UserAlbum(results['name'], artist, len(tracks), results['uri']), tracks)
 
     def toggle_play_playback(self):
         """Toggles the current playback state via the Model/Spotify Client."""

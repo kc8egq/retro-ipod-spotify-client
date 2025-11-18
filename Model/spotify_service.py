@@ -85,12 +85,12 @@ class SpotifyService:
             lambda: self.sp.playlist(playlist_id)
         )
 
-    # ADD THIS METHOD (used by get_album in the presenter)
-    def album(self, album_id):
-        """Fetches an album using the underlying spotipy client with error checking."""
-        return self.check_internet(
-            lambda: self.sp.album(album_id)
-        )
+    # # ADD THIS METHOD (used by get_album in the presenter)
+    # def album(self, album_id):
+    #     """Fetches an album using the underlying spotipy client with error checking."""
+    #     return self.check_internet(
+    #         lambda: self.sp.album(album_id)
+    #     )
     
     def get_playlist(self, id):
         try:
@@ -174,15 +174,6 @@ class SpotifyService:
             logger.error(f"Failed to get show {show_id} due to API error: {e}", exc_info=True)
             return None, []
 
-    def get_album(self, id):
-        results = self.sp.album(id)
-        album = results['name']
-        artist = results['artists'][0]['name']
-        tracks = []
-        for _, item in enumerate(results['tracks']['items']):
-            tracks.append(UserTrack(item['name'], artist, album, item['uri']))
-        return (UserAlbum(results['name'], artist, len(tracks), results['uri']), tracks)
-
     def get_playlist_tracks(self, id):
         tracks = []
         results = self.sp.playlist_tracks(id, limit=self.PAGE_SIZE)
@@ -196,18 +187,18 @@ class SpotifyService:
             tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
         return tracks
 
-    def get_album_tracks(self, id):
-        tracks = []
-        results = self.sp.playlist_tracks(id, limit=self.PAGE_SIZE)
-        while(results['next']):
-            for _, item in enumerate(results['items']):
-                track = item['track']
-                tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
-            results = self.sp.next(results)
-        for _, item in enumerate(results['items']):
-            track = item['track']
-            tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
-        return tracks
+    # def get_album_tracks(self, id):
+    #     tracks = []
+    #     results = self.sp.playlist_tracks(id, limit=self.PAGE_SIZE)
+    #     while(results['next']):
+    #         for _, item in enumerate(results['items']):
+    #             track = item['track']
+    #             tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+    #         results = self.sp.next(results)
+    #     for _, item in enumerate(results['items']):
+    #         track = item['track']
+    #         tracks.append(UserTrack(track['name'], track['artists'][0]['name'], track['album']['name'], track['uri']))
+    #     return tracks
 
     def refresh_devices(self):
         logger.info("Refreshing Devices")
@@ -218,15 +209,6 @@ class SpotifyService:
                 logger.info(item['name'])
                 device = UserDevice(item['id'], item['name'], item['is_active'])
                 DATASTORE.setUserDevice(device) # Access the imported DATASTORE singleton
-
-    def parse_album(self, album):
-        artist = album['artists'][0]['name']
-        tracks = []
-        if 'tracks' not in album :
-            return self.get_album(album['id']) # Use self.get_album
-        for _, track in enumerate(album['tracks']['items']):
-            tracks.append(UserTrack(track['name'], artist, album['name'], track['uri']))
-        return (UserAlbum(album['name'], artist, len(tracks), album['uri']), tracks)
 
     def parse_show(self, show):
         if show is None:
@@ -278,55 +260,3 @@ class SpotifyService:
 
         except spotipy.exceptions.SpotifyException as e:
             logger.error(f"Error fetching saved tracks: {e}", exc_info=True)
-    
-    def fetch_followed_artists_and_cache(self):
-            logger.info("Fetching Followed Artists and caching locally.")
-            
-            try:
-                offset = 0
-                results = self.sp.current_user_followed_artists(limit=PAGE_SIZE)              
-
-                while results:
-                    for idx, item in enumerate(results['artists']['items']):
-                        total_index = idx + offset 
-                        
-                        artist_object = Artist(**item) 
-                        DATASTORE.set_artist(total_index, artist_object)
-
-                    offset += PAGE_SIZE
-                    
-                    if results.get('artists', {}).get('next'):
-                        results = self.sp.next(results['artists'])
-                    else:
-                        results = None
-                
-                logger.info(f"Successfully cached {DATASTORE.get_artist_count()} artists.")
-
-            except spotipy.exceptions.SpotifyException as e:
-                logger.error(f"Error fetching followed artists: {e}", exc_info=True)
-            except Exception as e:
-                logger.error(f"An unexpected error occurred during artist fetch: {e}", exc_info=True)
-                
-            logger.info(f"Followed Artists fetched: {DATASTORE.get_artist_count()}")
-
-    # def fetching_playback_state_and_cache(self):
-    #     """FetchGqes the current playback state and updates the DATASTORE."""
-    #     logger.info("Fetchingggggggg Now Playing and caching locally.")
-    #     # Make sure you are handling the case where current_playback() returns None
-    #     raw_playback_data = self.sp.current_playback(additional_types='episode')
-    #     logger.info(f"RAW: {raw_playback_data}")
-    #     if raw_playback_data is None:
-    #         logger.info("No playback data currently available.")
-    #         return
-
-    #     playback_state_model = GetPlaybackState.model_validate(raw_playback_data)
-        
-    #     # Log the full model to verify 'currently_playing_type' is present
-    #     logger.info(f"FULL PLAYBACK STATE MODEL: {playback_state_model}") 
-
-    #     if playback_state_model.currently_playing_type is not None and len(playback_state_model.currently_playing_type.strip()) > 0:         
-    #         DATASTORE.set_playback_state(CACHE_KEY_PLAYBACK_STATE, playback_state_model, playback_state_model.item.duration_ms)
-    #     else:
-    #         logger.warning(f"The playback type '{playback_state_model.currently_playing_type}' is funky or empty.")
-                        
-    #     logger.info(f"Now Playback State cached.")
