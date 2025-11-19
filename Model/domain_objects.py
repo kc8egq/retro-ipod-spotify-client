@@ -339,5 +339,70 @@ class AlbumTracks(BaseModel):
     previous: Optional[str]
     total: int
     items: List[Track]
+
+class Owner(BaseModel):
+    external_urls: ExternalUrls
+    href:str
+    id: str
+    type: str
+    uri: str
+    display_name: Optional[str]
+
+
+
+
+
+
+class AddedBy(BaseModel):
+    external_urls: ExternalUrls
+    href: str
+    id: str
+    type: str
+    uri: str
     
+class PlaylistTrackObject(BaseModel):
+    added_at: str
+    #track: Track
+    added_by: AddedBy
+    is_local: bool
+    track: Optional[Union[Track, Episode]] = Field(None, discriminator='type')
+      
+class PlaylistTracks(BaseModel):
+    href: str
+    limit: int
+    next: Optional[str] = None
+    offset: int
+    previous: Optional[str] = None
+    total: int
+    items: List[PlaylistTrackObject] 
+
+
+
+
+class TracksSummary(BaseModel):
+    href: HttpUrl
+    total: int
         
+class PlaylistItems(BaseModel):
+    collaborative: bool
+    description: str
+    external_urls: ExternalUrls
+    href: str
+    id: str
+    images: List[Images]
+    name: str
+    owner: Owner
+    public: bool
+    snapshot_id: str
+    tracks: Optional[TracksSummary]
+    type: str
+    uri: str    
+            
+class CurrentUsersPlaylists(BaseModel):
+    href: str
+    limit: int
+    next: Optional[str]
+    offset: int
+    previous: Optional[str]
+    total: int
+    items: List[PlaylistItems]            

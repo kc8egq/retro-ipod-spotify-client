@@ -1,5 +1,6 @@
 # app_presenter.py
 import logging
+from Model.current_users_playlist_service import CurrentUsersPlaylistService
 from Presenter.view_interface import ISpotifyView
 from Model.app_state import SPOTIFY_SERVICE, DATASTORE
 import time
@@ -8,9 +9,9 @@ from Model.system_utils import screen_wake
 from Constants.constants import MENU_PAGE_SIZE
 logger = logging.getLogger(__name__)
 from View.view import SearchFrame, StartPage, NowPlayingFrame
-from View.view_pages import AlbumsPage, AlbumsTracks, ArtistsPage, ArtistsTopTracks, SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage
+from View.view_pages import AlbumsPage, AlbumsTracks, ArtistsPage, ArtistsTopTracks, PlaylistsPage, SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage,PlaylistTracks
 from Model.system_utils import run_async_task
-from Model.domain_objects import SavedAlbums, UserTrack,UserPlaylist,UserDevice,GetPlaybackState,TopTracksResponse
+from Model.domain_objects import CurrentUsersPlaylists, SavedAlbums, UserTrack,UserPlaylist,UserDevice,GetPlaybackState
 from Model.playback_service import PlaybackService
 from Model.artist_service import ArtistService
 from Model.album_service import AlbumService
@@ -29,6 +30,7 @@ class AppPresenter:
         self.playback_service = PlaybackService(SPOTIFY_SERVICE)
         self.artist_service =  ArtistService(SPOTIFY_SERVICE)
         self.albums_service =  AlbumService(SPOTIFY_SERVICE)
+        self.current_users_playlist_service = CurrentUsersPlaylistService(SPOTIFY_SERVICE)
         self.playback_state = None 
 
 
@@ -53,13 +55,15 @@ class AppPresenter:
         self.render(self.current_page.render())
         validated_artists_data = self.load_artists_data_cache() 
         validated_albums_data = self.load_albums_data_cache()
+        validated_playlist_data = self.load_playlist_data_cache()
         for page in self.current_page.get_pages():
             if isinstance(page, ArtistsPage):
                 page.update_artists_data(validated_artists_data)
-                # break
             if isinstance(page, AlbumsPage):
                 page.update_albums_data(validated_albums_data)
-                # break
+            if isinstance(page, PlaylistsPage):
+                page.update_playlist_data(validated_playlist_data)
+                
         # 4. Continue with rendering the page
         self.render(self.current_page.render())
 
@@ -309,9 +313,24 @@ class AppPresenter:
                 else:
                     logger.warning("Failed to fetch album tracks data. Reverting navigation.")
                     return 
+            elif isinstance(next_page, PlaylistTracks):
+                logger.info(f"Handling navigation to PlaylistTracks page for URI: {next_page.playlist_uri}")
+                
+                # Extract the pure Spotify ID from the URI
+                playlist_id = next_page.playlist_uri.split(':')[-1]
 
-
-
+                # Call the simplified service method
+                playlist_tracks_data_raw = self.current_users_playlist_service.fetch_current_users_playlists(playlist_id)
+                logger.info(f"PLALIST TRACKS: {playlist_tracks_data_raw}")
+                if playlist_tracks_data_raw:
+                    # Update the *existing* page object instance with the raw data
+                    next_page.update_tracks_data(playlist_tracks_data_raw)
+                    # The presenter will continue navigating to this page automatically
+                else:
+                    logger.warning("Failed to fetch playlist tracks data. Reverting navigation.")
+                    # If data fetching fails, stop the navigation flow
+                    return 
+                
             # If we successfully determined the next page (and possibly updated its data)
             # Unsubscribe the previous page's rendering (if necessary)
             if self.current_page.render() and hasattr(self.current_page.render(), 'unsubscribe'):
@@ -370,6 +389,16 @@ class AppPresenter:
         if raw_data:
             # Validate the raw dictionary response from the API
             validated_model = SavedAlbums.model_validate(raw_data) 
+            return validated_model
+        return None
+    
+    def load_playlist_data_cache(self):
+        # This should call your Spotify client/cache to get the RAW dictionary data
+        raw_data = self.current_users_playlist_service.fetch_current_users_playlists_and_cache()
+        
+        if raw_data:
+            # Validate the raw dictionary response from the API
+            validated_model = CurrentUsersPlaylists.model_validate(raw_data) 
             return validated_model
         return None
     

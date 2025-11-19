@@ -1,4 +1,3 @@
-# view_interface.py
 import abc
 from typing import Any, Dict
 from pydantic import BaseModel
@@ -30,4 +29,11 @@ class IAlbums(abc.ABC):
         Presents the retrieved albums state data in the UI using the Pydantic model.
         """
         pass
-        
+ 
+class IPlaylist(abc.ABC):    
+    @abc.abstractmethod
+    def fetch_user_playlist(self, albums_info: SavedAlbums):
+        """
+        Presents the retrieved albums state data in the UI using the Pydantic model.
+        """
+        pass

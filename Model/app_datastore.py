@@ -38,6 +38,9 @@ class AppDatastore:
     def set_albums(self,key,json_data):
         self._redis_datastore.set_albums(key, json_data)
     
+    def set_current_users_playlists(self,key,json_data):
+        self._redis_datastore.set_current_users_playlists(key, json_data)
+        
     # def get_artist(self,index):
     #     """Retrieves the count of saved artists from the Redis datastore."""
     #     return self._redis_datastore.get_artist(index)
@@ -65,23 +68,23 @@ class AppDatastore:
     def set_user_device(self, device: UserDevice):
         self._redis_datastore.set_user_device(device)            
         
-    def get_playlist_tracks(self):
-        return self._redis_datastore.get_playlist_tracks()
+    # def get_playlist_tracks(self):
+    #     return self._redis_datastore.get_playlist_tracks()
     
     # def get_album_count(self):
     #     return self._redis_datastore.get_album_count()
     
-    def get_current_user_playlist_count(self):
-        return self._redis_datastore.get_current_user_playlist_count()   
+    # def get_current_user_playlist_count(self):
+    #     return self._redis_datastore.get_current_user_playlist_count()   
 
-    def set_current_user_playlist(self, index, current_user_playlist_object):
-        self._redis_datastore.set_current_user_playlist(index, current_user_playlist_object)
+    # def set_current_user_playlist(self, index, current_user_playlist_object):
+    #     self._redis_datastore.set_current_user_playlist(index, current_user_playlist_object)
     
-    def get_playlist_uri(self,playlist_uri):
-        self._redis_datastore.get_playlist_uri(playlist_uri)
+    # def get_playlist_uri(self,playlist_uri):
+    #     self._redis_datastore.get_playlist_uri(playlist_uri)
     
-    def set_playlist(self,playlist_obj,fetched_tracks):
-        self._redis_datastore.set_playlist(playlist_obj,fetched_tracks)
+    # def set_playlist(self,playlist_obj,fetched_tracks):
+    #     self._redis_datastore.set_playlist(playlist_obj,fetched_tracks)
         
     # def get_album_uri(self,uri):
     #     self._redis_datastore.get_album_uri(uri)

@@ -53,6 +53,6 @@ CACHE_KEY_ARTIST = "artist"
 CACHE_KEY_ARTISTS = "artists"
 CACHE_KEY_ALBUMS = "albums"
 CACHE_KEY_ALBUM_TRACKS="album:tracks"
-# Set a Time-To-Live (TTL) for the cache entry (e.g., 5 minutes in seconds)
-# This prevents stale data from persisting forever if the webhook fails.
+CACHE_KEY_CURRENT_USERS_PLAYLIST="current:users:playlist"
+
 CACHE_TTL_SECONDS = 300 

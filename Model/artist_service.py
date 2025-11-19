@@ -12,21 +12,18 @@ class ArtistService:
     def fetch_followed_artists_and_cache(self):
         logger.info("Fetching Followed Artists and caching locally.")
         
-        # ... your existing try/except block ...
         raw_artist_data = SPOTIFY_SERVICE.sp.current_user_followed_artists(limit=PAGE_SIZE) 
 
         if not raw_artist_data:
             logger.info("No active playback detected or raw data is empty.")
             return
 
-        # 1. Access the specific data dictionary using the 'artists' key
         artist_pagination_data = raw_artist_data.get('artists')
         
         if artist_pagination_data is None:
             logger.error("API response missing 'artists' key.")
             return
 
-        # 2. Pass the extracted data into your Pydantic model
         validated_artists = Artists(**artist_pagination_data)
               
         DATASTORE.set_artists(
@@ -40,7 +37,7 @@ class ArtistService:
             """Fetches the top 10 tracks for a given artist URI/ID."""
             artist_id = artist_uri.split(":")[-1]
             
-            country = 'US' # Default to US for example
+            country = 'US'
             
             try:
                 raw_tracks_data = SPOTIFY_SERVICE.sp.artist_top_tracks(artist_id, country=country)
@@ -49,11 +46,7 @@ class ArtistService:
                     logger.warning(f"No top track data found for artist ID: {artist_id}")
                     return None
 
-                # Validate using your Pydantic model
                 validated_tracks = TopTracksResponse(**raw_tracks_data)
-
-                # Optional: Cache this data in your DATASTORE if desired
-                #self.datastore.set_artist_top_tracks(artist_id, validated_tracks.model_dump_json())
 
                 return validated_tracks
 

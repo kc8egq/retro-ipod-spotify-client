@@ -17,12 +17,6 @@ class Datastore():
     def get_saved_track_count(self):
         return len(self.r.keys("track:*"))
 
-    # def get_artist_count(self):
-    #     return len(self.r.keys("artist:*"))
-
-    # def get_album_count(self):
-    #     return len(self.r.keys("album-index:*"))
-
     def get_new_releases_count(self):
         return len(self.r.keys("nr-index:*"))
 
@@ -319,4 +313,7 @@ class Datastore():
         self.r.set(key, json_data)
         
     def set_albums(self,key,json_data):
+        self.r.set(key, json_data)
+        
+    def set_current_users_playlists(self,key,json_data):
         self.r.set(key, json_data)

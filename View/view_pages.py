@@ -1,13 +1,13 @@
 import logging
 
-from Model.domain_objects import Artists, Cursors, SavedAlbums, TopTracksResponse
+from Model.domain_objects import Artists, CurrentUsersPlaylists, Cursors, PlaylistItems, PlaylistTracks, SavedAlbums, TopTracksResponse
 logger = logging.getLogger(__name__)
 
 from Constants.constants import MENU_PAGE_SIZE,LINE_NORMAL,LINE_HIGHLIGHT,NOW_PLAYING_RENDER,MENU_RENDER_TYPE,SEARCH_RENDER
 import re as re
 from functools import lru_cache 
 from Model.app_state import SPOTIFY_SERVICE, DATASTORE 
-from Presenter.view_interface import IAlbums, IArtists
+from Presenter.view_interface import IAlbums, IArtists, IPlaylist
 
 class LineItem():
     def __init__(self, title = "", line_type = LINE_NORMAL, show_arrow = False):
@@ -655,32 +655,101 @@ class NewReleasesPage(MenuPage):
         album_obj = album_data['album']
         return SingleAlbumPage(album_obj, self)
 
-class PlaylistsPage(MenuPage):
-    def __init__(self, previous_page):
-        super().__init__(self.get_title(), previous_page, has_sub_page=True)
-        self.playlists = self.get_content()
-        self.num_playlists = len(self.playlists)
-                
-        self.playlists.sort(key=self.get_idx) # sort playlists to keep order as arranged in Spotify library
-
-    def get_title(self):
-        return "Playlists"
-
-    def get_content(self):        
-        return DATASTORE.get_all_saved_playlists()
-
-    def get_idx(self, e): # function to get idx from UserPlaylist for sorting
-        if type(e) == SPOTIFY_SERVICE.UserPlaylist: # self.playlists also contains albums as it seems and they don't have the idx value
-            return e.idx
-        else:
-            return 0
-
+class PlaylistsPage(MenuPage,IPlaylist):
+    def __init__(self, previous_page,playlists_info=None):
+        super().__init__("Playlists", previous_page, has_sub_page=True)
+        self.playlists_info = playlists_info or CurrentUsersPlaylists(
+            href="",
+            limit=0,
+            offset=0,
+            next=None,
+            total=0,
+            items=[],
+            previous=None
+        )
+          
     def total_size(self):
-        return self.num_playlists
+        return len(self.playlists_info.items) 
 
-    @lru_cache(maxsize=15)
     def page_at(self, index):
-        return SinglePlaylistPage(self.playlists[index], self)
+        playlist_items_list = self.playlists_info.items 
+        logger.info(f"Yo! Total albums in list: {len(playlist_items_list)}")
+        
+        saved_playlist_object = playlist_items_list[index]
+        
+        #playlist_data = saved_playlist_object.playlist
+        
+        saved_playlist_object = playlist_items_list[index]
+        return PlaylistTracks(
+            previous_page=self, 
+            playlist_name=saved_playlist_object.name,
+            playlist_uri=saved_playlist_object.uri
+        )
+
+    def fetch_user_playlist(self, playlist_info: CurrentUsersPlaylists):
+        logger.info(f"Joe Boo Say: {len(playlist_info)} Playlist called")
+        self.playlists_info = playlist_info # Change from self.playlist_info to self.playlists_info
+        return self.playlists_info.items # Access playlists_info
+    
+    def update_playlist_data(self, validated_playlist_data: CurrentUsersPlaylists):
+        self.playlists_info = validated_playlist_data # Change from self.playlist_info to self.playlists_info
+        logger.info(f"PlaylistPage data updated with {len(self.playlists_info.items)} playlists.")
+    
+    def get_pages(self):
+        """Returns the list of items (Artist objects) to be displayed in the menu."""
+        # Access playlists_info
+        return [item.name for item in self.playlists_info.items]
+
+class PlaylistTracks(MenuPage):
+    # Renamed parameters for clarity
+    def __init__(self, previous_page, playlist_name, playlist_uri, tracks_data=None):
+        # We set the header dynamically based on the album
+        super().__init__(f"{playlist_name} Tracks", previous_page, has_sub_page=False)
+        self.playlist_uri = playlist_uri # Storing the album URI
+        self.tracks_data = tracks_data
+        
+        logger.info(f"Playlist name: {playlist_name}")
+        logger.info(f"Playlist URI: {playlist_uri}")   
+        
+    def total_size(self):
+        if self.tracks_data:
+            return len(self.tracks_data.items) # FIX: Use .items
+        return 0
+
+    def page_at(self, index):
+        if self.tracks_data and 0 <= index < self.total_size():
+            selected_track_item = self.tracks_data.items[index] 
+            
+            # The URI is on the nested 'track' object:
+            # return selected_track.uri # Original incorrect line
+            return selected_track_item.track.uri # Corrected line
+
+        return None
+
+    def get_pages(self):
+        if self.tracks_data:
+            return [item.track.name for item in self.tracks_data.items]
+        return ["Loading Tracks..."]
+    
+    def update_tracks_data(self, tracks_response: PlaylistTracks):
+         self.tracks_data = tracks_response  
+    
+    def nav_select(self):
+        return self.page_at(self.index)
+    
+    def on_play_pressed(self, presenter):
+        """Plays the currently selected track on this page."""
+        selected_track_uri = self.page_at(self.index) # Gets the URI for the current index
+        
+        if selected_track_uri and presenter:
+            logger.info(f"Attempting to play track: {selected_track_uri}")
+            # Call the presenter's method to start playback
+            # Assuming the presenter has a method like play_track(uri)
+            presenter.play_track(selected_track_uri)
+            presenter.show_now_playing_page()
+
+        else:
+            logger.warning("Could not determine selected track URI or presenter not available.")
 
 class ShowsPage(MenuPage):
     def __init__(self, previous_page):
