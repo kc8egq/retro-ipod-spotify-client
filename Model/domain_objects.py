@@ -1,53 +1,6 @@
-from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any, Dict, List, Literal, Optional, Union
-from Constants.constants import NOW_PLAYING_RENDER
-import json
-from typing import Dict, Any, List, Optional, Union
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, RootModel
-
-class UserDevice():
-    __slots__ = ['id', 'is_active', 'is_private_session','is_restricted','name','type','volume_percent','supports_volume']
-    def __init__(self, id, is_active, is_private_session,is_restricted,name,type,volume_percent,supports_volume):
-        self.id = id
-        self.is_active = is_active
-        self.is_private_session = is_private_session
-        self.is_restricted = is_restricted
-        self.name = name
-        self.type = type
-        self.volume_percent = volume_percent
-        self.supports_volume = supports_volume
-        self.supports_volume = supports_volume
-
-class UserTrack():
-    __slots__ = ['title', 'artist', 'album', 'uri']
-    def __init__(self, title, artist, album, uri):
-        self.title = title
-        self.artist = artist
-        self.album = album
-        self.uri = uri
-    def __str__(self):
-        return self.title + " - " + self.artist + " - " + self.album
-
-class UserEpisode():
-    __slots__ = ['name', 'publisher', 'show', 'uri']
-    def __init__(self, name, publisher, show, uri):
-        self.name = name
-        self.publisher = publisher
-        self.show = show
-        self.uri = uri
-    def __str__(self):
-        return self.name + " - " + self.publisher
-
-class UserShow():
-    __slots__ = ['name', 'publisher', 'episode_count', 'uri']
-    def __init__(self, name, publisher, episode_count, uri):
-        self.name = name
-        self.publisher = publisher
-        self.episode_count = episode_count
-        self.uri = uri
-    def __str__(self):
-        return self.name + " - " + self.publisher
+from typing import Annotated, List, Literal, Optional, Union
+from pydantic import BaseModel, Field, HttpUrl
 
 class SearchResults():
     __slots__ = ['tracks', 'artists', 'albums', 'album_track_map']
@@ -56,17 +9,6 @@ class SearchResults():
         self.artists = artists
         self.albums = albums
         self.album_track_map = album_track_map        
-        
-class UserPlaylist(): 
-    __slots__ = ['name', 'idx', 'uri', 'track_count']
-    def __init__(self, name, idx, uri, track_count):
-        self.name = name
-        self.idx = idx
-        self.uri = uri
-        self.track_count = track_count
-
-    def __str__(self):
-        return self.name
 
 class CopyRights(BaseModel):
     "array of Copyright Object"
