@@ -1,6 +1,7 @@
 # app_presenter.py
 import logging
 from Model.current_users_playlist_service import CurrentUsersPlaylistService
+from Model.current_users_shows_service import CurrentUsersShowsService
 from Presenter.view_interface import ISpotifyView
 from Model.app_state import SPOTIFY_SERVICE, DATASTORE
 import time
@@ -9,9 +10,9 @@ from Model.system_utils import screen_wake
 from Constants.constants import MENU_PAGE_SIZE
 logger = logging.getLogger(__name__)
 from View.view import SearchFrame, StartPage, NowPlayingFrame
-from View.view_pages import AlbumsPage, AlbumsTracks, ArtistsPage, ArtistsTopTracks, PlaylistsPage, SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage,PlaylistTracks
+from View.view_pages import AlbumsPage, AlbumsTracks, ArtistsPage, ArtistsTopTracks, PlaylistsPage, SearchResultsPage,RootPage,SearchPage,NowPlayingPage,MenuPage,PlaylistTracks, ShowsPage, SingleShow
 from Model.system_utils import run_async_task
-from Model.domain_objects import CurrentUsersPlaylists, SavedAlbums, UserTrack,UserPlaylist,UserDevice,GetPlaybackState
+from Model.domain_objects import CurrentUsersPlaylists, SavedAlbums, ShowEpisodes, UserSavedShows, UserTrack,UserPlaylist,UserDevice,GetPlaybackState
 from Model.playback_service import PlaybackService
 from Model.artist_service import ArtistService
 from Model.album_service import AlbumService
@@ -31,6 +32,7 @@ class AppPresenter:
         self.artist_service =  ArtistService(SPOTIFY_SERVICE)
         self.albums_service =  AlbumService(SPOTIFY_SERVICE)
         self.current_users_playlist_service = CurrentUsersPlaylistService(SPOTIFY_SERVICE)
+        self.current_users_shows_service = CurrentUsersShowsService(SPOTIFY_SERVICE)
         self.playback_state = None 
 
 
@@ -56,6 +58,7 @@ class AppPresenter:
         validated_artists_data = self.load_artists_data_cache() 
         validated_albums_data = self.load_albums_data_cache()
         validated_playlist_data = self.load_playlist_data_cache()
+        validated_shows_data = self.load_shows_data_cache()
         for page in self.current_page.get_pages():
             if isinstance(page, ArtistsPage):
                 page.update_artists_data(validated_artists_data)
@@ -63,7 +66,8 @@ class AppPresenter:
                 page.update_albums_data(validated_albums_data)
             if isinstance(page, PlaylistsPage):
                 page.update_playlist_data(validated_playlist_data)
-                
+            if isinstance(page, ShowsPage):
+                page.update_shows_data(validated_shows_data)    
         # 4. Continue with rendering the page
         self.render(self.current_page.render())
 
@@ -321,13 +325,31 @@ class AppPresenter:
 
                 # Call the simplified service method
                 playlist_tracks_data_raw = self.current_users_playlist_service.fetch_current_users_playlists(playlist_id)
-                logger.info(f"PLALIST TRACKS: {playlist_tracks_data_raw}")
+                logger.info(f"playlist TRACKS: {playlist_tracks_data_raw}")
                 if playlist_tracks_data_raw:
                     # Update the *existing* page object instance with the raw data
                     next_page.update_tracks_data(playlist_tracks_data_raw)
                     # The presenter will continue navigating to this page automatically
                 else:
                     logger.warning("Failed to fetch playlist tracks data. Reverting navigation.")
+                    # If data fetching fails, stop the navigation flow
+                    return 
+                
+            elif isinstance(next_page, SingleShow):
+                logger.info(f"Handling navigation to Show tracks page for URI: {next_page.show_uri}")
+                
+                # Extract the pure Spotify ID from the URI
+                show_id = next_page.show_uri.split(':')[-1]
+
+                # Call the simplified service method
+                show_tracks_data_raw = self.current_users_shows_service.fetch_current_users_shows(show_id)
+                logger.info(f"Show TRACKS: {show_tracks_data_raw}")
+                if show_tracks_data_raw:
+                    # Update the *existing* page object instance with the raw data
+                    next_page.update_tracks_data(show_tracks_data_raw)
+                    # The presenter will continue navigating to this page automatically
+                else:
+                    logger.warning("Failed to fetch shows tracks data. Reverting navigation.")
                     # If data fetching fails, stop the navigation flow
                     return 
                 
@@ -399,6 +421,16 @@ class AppPresenter:
         if raw_data:
             # Validate the raw dictionary response from the API
             validated_model = CurrentUsersPlaylists.model_validate(raw_data) 
+            return validated_model
+        return None
+    
+    def load_shows_data_cache(self):
+        # This should call your Spotify client/cache to get the RAW dictionary data
+        raw_data = self.current_users_shows_service.fetch_current_users_shows_and_cache()
+        
+        if raw_data:
+            # Validate the raw dictionary response from the API
+            validated_model = UserSavedShows.model_validate(raw_data) 
             return validated_model
         return None
     

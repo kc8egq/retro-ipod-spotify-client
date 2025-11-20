@@ -317,3 +317,6 @@ class Datastore():
         
     def set_current_users_playlists(self,key,json_data):
         self.r.set(key, json_data)
+        
+    def set_current_users_saved_shows(self,key,json_data):
+        self.r.set(key, json_data)

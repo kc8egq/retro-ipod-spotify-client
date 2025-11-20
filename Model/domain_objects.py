@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Dict, List, Literal, Optional, Union
+from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 from Constants.constants import NOW_PLAYING_RENDER
 import json
 from typing import Dict, Any, List, Optional, Union
@@ -300,7 +300,7 @@ class Device(BaseModel):
     type:str
     volume_percent: int
     supports_volume:bool
-    
+#currently playing back    
 class GetPlaybackState(BaseModel):
     device:Device
     repeat_state:str
@@ -316,7 +316,7 @@ class GetPlaybackState(BaseModel):
     
 class TopTracksResponse(BaseModel):
     tracks: List[Track]
-
+#Albums
 class SavedAlbumObject(BaseModel):
     added_at: datetime
     album: Album
@@ -347,12 +347,7 @@ class Owner(BaseModel):
     type: str
     uri: str
     display_name: Optional[str]
-
-
-
-
-
-
+#Playlists
 class AddedBy(BaseModel):
     external_urls: ExternalUrls
     href: str
@@ -375,9 +370,6 @@ class PlaylistTracks(BaseModel):
     previous: Optional[str] = None
     total: int
     items: List[PlaylistTrackObject] 
-
-
-
 
 class TracksSummary(BaseModel):
     href: HttpUrl
@@ -405,4 +397,52 @@ class CurrentUsersPlaylists(BaseModel):
     offset: int
     previous: Optional[str]
     total: int
-    items: List[PlaylistItems]            
+    items: List[PlaylistItems]
+    
+#Podcasts SavedShows
+class ResumePoint(BaseModel):
+    fully_played: bool
+    resume_position_ms: int
+    
+class SimplifiedEpisodeObject(BaseModel):
+    audio_preview_url: Optional[str] = None
+    description: str
+    html_description: str
+    duration_ms: int
+    explicit: bool
+    external_urls: ExternalUrls
+    href: str
+    id: str
+    images: List[Images]
+    is_externally_hosted: bool
+    is_playable: bool
+    language: Annotated[str, Field(deprecated=True)]
+    name: str
+    release_date: str
+    release_date_precision: str
+    resume_point: Optional[ResumePoint] = None 
+    type: str
+    uri: str
+    restrictions: Optional[Restrictions] = None 
+#        
+class ShowEpisodes(BaseModel):
+    href: str
+    limit: int
+    next: Optional[str] = None
+    offset: int
+    previous: Optional[str] = None
+    total: int
+    items: List[SimplifiedEpisodeObject]
+
+class SavedShowObject(BaseModel):
+    added_at: str
+    show: Show
+#            
+class UserSavedShows(BaseModel):
+    href: str
+    limit: int
+    next: Optional[str] = None
+    offset: int
+    previous: Optional[str] = None
+    total: int
+    items: List[SavedShowObject]

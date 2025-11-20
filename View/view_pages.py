@@ -1,13 +1,13 @@
 import logging
 
-from Model.domain_objects import Artists, CurrentUsersPlaylists, Cursors, PlaylistItems, PlaylistTracks, SavedAlbums, TopTracksResponse
+from Model.domain_objects import Artists, CurrentUsersPlaylists, Cursors, PlaylistItems, PlaylistTracks, SavedAlbums, ShowEpisodes, TopTracksResponse, UserSavedShows
 logger = logging.getLogger(__name__)
 
 from Constants.constants import MENU_PAGE_SIZE,LINE_NORMAL,LINE_HIGHLIGHT,NOW_PLAYING_RENDER,MENU_RENDER_TYPE,SEARCH_RENDER
 import re as re
 from functools import lru_cache 
 from Model.app_state import SPOTIFY_SERVICE, DATASTORE 
-from Presenter.view_interface import IAlbums, IArtists, IPlaylist
+from Presenter.view_interface import IAlbums, IArtists, IPlaylist, IShows
 
 class LineItem():
     def __init__(self, title = "", line_type = LINE_NORMAL, show_arrow = False):
@@ -420,26 +420,6 @@ class SingleAlbumPage(MenuPage):
         command = NowPlayingCommand(lambda: SPOTIFY_SERVICE.play_from_album(album_uri, track.uri, None))
         return NowPlayingPage(self, track.title, command)
 
-class SingleShowPage(MenuPage):
-    def __init__(self, show_data, previous_page):
-        show_obj = show_data['show']
-        super().__init__(show_obj.name, previous_page, has_sub_page=True)
-        self.show = show_obj
-        self.episodes = None
-
-    def get_episodes(self):
-        if self.episodes is None:
-            self.episodes = SPOTIFY_SERVICE._redis_datastore.getShowEpisodesUri(self.show.uri)
-        return self.episodes
-
-    def total_size(self):
-        return self.show.episode_count
-
-    def page_at(self, index):
-        episode = self.get_episodes()[index]
-        command = NowPlayingCommand(lambda: SPOTIFY_SERVICE.play_from_show(self.show.uri, episode.uri, None))
-        return NowPlayingPage(self, episode.name, command)
-        
 class ErrorPage(MenuPage):
     def __init__(self, message, previous_page):
         super().__init__("Error", previous_page, has_sub_page=False)
@@ -751,24 +731,108 @@ class PlaylistTracks(MenuPage):
         else:
             logger.warning("Could not determine selected track URI or presenter not available.")
 
-class ShowsPage(MenuPage):
-    def __init__(self, previous_page):
-        super().__init__(self.get_title(), previous_page, has_sub_page=True)
-        self.shows = self.get_content()
-        self.num_shows = len(self.shows)
-
-    def get_title(self):
-        return "Podcasts"
-    
-    def get_content(self):
-        return DATASTORE.get_all_saved_shows()
-
+class ShowsPage(MenuPage,IShows):
+    def __init__(self, previous_page,shows_info=None):
+        super().__init__("Podcasts", previous_page, has_sub_page=True)
+        self.shows_info = shows_info or UserSavedShows(
+            href="",
+            limit=0,
+            offset=0,
+            next=None,
+            total=0,
+            items=[],
+            previous=None
+        )
+          
     def total_size(self):
-        return self.num_shows
+        return len(self.shows_info.items) 
 
-    @lru_cache(maxsize=15)
     def page_at(self, index):
-        return SingleShowPage(self.shows[index], self)
+        # shows_items_list = self.shows_info.items  <-- This line might be missing or misplaced
+        # logger.info(f"Yo! Total shows in list: {len(shows_items_list)}") # And this line
+        
+        # Access items list directly from self.shows_info
+        if not self.shows_info or index >= len(self.shows_info.items):
+            return None # Handle index out of bounds gracefully
+
+        saved_shows_object = self.shows_info.items[index]
+        
+        # Access the name and URI through the nested 'show' object
+        show_name = saved_shows_object.show.name
+        show_uri = saved_shows_object.show.uri
+        
+        return SingleShow(
+            previous_page=self, 
+            show_name=show_name, 
+            show_uri=show_uri
+        )
+        
+    def fetch_user_shows(self, shows_info: UserSavedShows):
+        logger.info(f"Joe Boo Say: {len(shows_info)} shows called")
+        self.shows_info = shows_info # Change from self.playlist_info to self.playlists_info
+        return self.shows_info.items # Access playlists_info
+    
+    def update_shows_data(self, validated_shows_data: ShowEpisodes):
+        self.shows_info = validated_shows_data # Change from self.playlist_info to self.playlists_info
+        logger.info(f"Shows Page data updated with {len(self.shows_info.items)} shows.")
+    
+    def get_pages(self):
+        """Returns the list of items (Shows objects) to be displayed in the menu."""
+        # Access playlists_info
+        return [item.show.name for item in self.shows_info.items]
+
+class SingleShow(MenuPage):
+    # Renamed parameters for clarity
+    def __init__(self, previous_page, show_name, show_uri, tracks_data=None):
+        # We set the header dynamically based on the album
+        super().__init__(f"{show_name} Tracks", previous_page, has_sub_page=False)
+        self.show_uri = show_uri # Storing the album URI
+        self.tracks_data = tracks_data
+        
+        logger.info(f"Show name: {show_name}")
+        logger.info(f"Show URI: {show_uri}")   
+        
+    def total_size(self):
+        if self.tracks_data:
+            return len(self.tracks_data.items) # FIX: Use .items
+        return 0
+
+    def page_at(self, index):
+        if self.tracks_data and 0 <= index < self.total_size():
+            selected_episode = self.tracks_data.items[index] 
+            
+            # The URI is directly on the episode object:
+            # return selected_track_item.track.uri # Original incorrect line
+            return selected_episode.uri # Corrected line
+
+        return None
+
+    def get_pages(self):
+        if self.tracks_data:
+            # Access the name directly from the episode object:
+            # return [item.track.name for item in self.tracks_data.items] # Original incorrect line
+            return [item.name for item in self.tracks_data.items] # Corrected line
+        return ["Loading Tracks..."]
+    
+    def update_tracks_data(self, tracks_response: ShowEpisodes):
+         self.tracks_data = tracks_response  
+    
+    def nav_select(self):
+        return self.page_at(self.index)
+    
+    def on_play_pressed(self, presenter):
+        """Plays the currently selected track on this page."""
+        selected_track_uri = self.page_at(self.index) # Gets the URI for the current index
+        
+        if selected_track_uri and presenter:
+            logger.info(f"Attempting to play track: {selected_track_uri}")
+            # Call the presenter's method to start playback
+            # Assuming the presenter has a method like play_track(uri)
+            presenter.play_track(selected_track_uri)
+            presenter.show_now_playing_page()
+
+        else:
+            logger.warning("Could not determine selected track URI or presenter not available.")
                     
 class RootPage(MenuPage):
     def __init__(self, previous_page):

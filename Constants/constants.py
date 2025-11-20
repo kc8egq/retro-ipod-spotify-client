@@ -54,5 +54,5 @@ CACHE_KEY_ARTISTS = "artists"
 CACHE_KEY_ALBUMS = "albums"
 CACHE_KEY_ALBUM_TRACKS="album:tracks"
 CACHE_KEY_CURRENT_USERS_PLAYLIST="current:users:playlist"
-
+CACHE_KEY_CURRENT_USERS_SAVED_SHOWS=  "current:users:saved:shows"
 CACHE_TTL_SECONDS = 300 

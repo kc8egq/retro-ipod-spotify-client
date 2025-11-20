@@ -40,6 +40,9 @@ class AppDatastore:
     
     def set_current_users_playlists(self,key,json_data):
         self._redis_datastore.set_current_users_playlists(key, json_data)
+    
+    def set_current_users_saved_shows(self,key,json_data):
+        self._redis_datastore.set_current_users_saved_shows(key, json_data)
         
     # def get_artist(self,index):
     #     """Retrieves the count of saved artists from the Redis datastore."""
