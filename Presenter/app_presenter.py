@@ -34,7 +34,7 @@ class AppPresenter:
         self.current_users_playlist_service = CurrentUsersPlaylistService(SPOTIFY_SERVICE)
         self.current_users_shows_service = CurrentUsersShowsService(SPOTIFY_SERVICE)
         self.playback_state = None 
-
+        self.local_update_pending = False 
 
     def switch_to_search_view(self):
         from View.view import SearchFrame
@@ -161,6 +161,8 @@ class AppPresenter:
 
     def render_menu_view(self, menu_render):
         """Renders the menu based on the menu_render object provided by the Model/Page logic."""
+        
+        # 1. Ensure the correct page frame is visible
         self.app_instance.show_frame(StartPage)
         page = self.app_instance.frames[StartPage]
 
@@ -169,13 +171,19 @@ class AppPresenter:
         else:
             page.hide_scroll()
 
+        # 4. Iterate and set the new items
         for (i, line) in enumerate(menu_render.lines):
+            # This loop will now set items on a clean slate
             page.set_list_item(i, text=line.title, line_type = line.line_type, show_arrow = line.show_arrow) 
         
-  
+        # ... rest of the function ...
         is_playing_status = None 
         if self.playback_state: 
             is_playing_status = self.playback_state.is_playing
+        
+        # --- DEBUG LINE ---
+        logger.info(f"is_playing_status being passed to set_header is -> {is_playing_status}")
+        # ------------------
 
         page.set_header(
             header=menu_render.header, 
@@ -385,29 +393,51 @@ class AppPresenter:
     def toggle_play_playback(self):
         """Toggles the current playback state via the Model/Spotify Client."""
         logger.info("Toggling Playback State.")
-        logger.info(f"Active device id:{DATASTORE.get_active_device_from_cache()}")
         
-        current_playback_state = SPOTIFY_SERVICE.sp.current_playback()
-        logger.info((f"CURRENT: {current_playback_state}"))
-        if current_playback_state:
-            if self.playback_state is None:
-                logger.warning("Playback state is not available; cannot toggle playback.")
-                return    
-            if self.playback_state.is_playing:
-                logger.info("Playback is active, attempting to pause.")
-                SPOTIFY_SERVICE.sp.pause_playback(self.playback_state.device)
-                self.toggle_play_playback()
-            else:
-                logger.info("Playback is paused, attempting to play/resume.")
-                SPOTIFY_SERVICE.sp.start_playback(device_id=self.playback_state.device,
-                                               context_uri=None,
-                                               uris=[self.playback_state.item.uri],
-                                               offset=None,
-                                               position_ms=self.playback_state.progress_ms) 
-                self.toggle_play_playback()
-        else:
-            logger.warning("Could not determine playback state. Cannot toggle.")
+        # Ensure self.playback_state is loaded if needed (safety check from previous solutions)
+        if self.playback_state is None:
+            # Add your robust logic here to load state from datastore or exit gracefully
+            logger.warning("Playback state is not available; cannot toggle playback safely.")
+            return # Exit if the state is truly unknown
 
+        # Define action_taken here
+        action_taken = False
+
+        if self.playback_state.device is None:
+            logger.warning("Active device ID is not available; cannot toggle playback.")
+            return
+
+        device_id = self.playback_state.device
+
+        # Check the *local* state to determine action
+        if self.playback_state.is_playing:
+            logger.info("Playback is active, attempting to pause.")
+            SPOTIFY_SERVICE.sp.pause_playback(device_id)
+            self.playback_state.is_playing = False # Optimistic Update
+            action_taken = True
+        else:
+            logger.info("Playback is paused, attempting to play/resume.")
+            SPOTIFY_SERVICE.sp.start_playback(
+                device_id=device_id,
+                context_uri=None,
+                uris=[self.playback_state.item.uri] if self.playback_state.item else None,
+                offset=None,
+                position_ms=self.playback_state.progress_ms
+            ) 
+            self.playback_state.is_playing = True # Optimistic Update
+            action_taken = True
+        
+        # This block now works because action_taken is defined
+        if action_taken:
+            # Set the flag to tell the 5-second timer to ignore the next few updates
+            self.local_update_pending = True
+            
+            self.update_header_only() 
+
+            # Schedule a controlled verification check in 2 seconds (giving Spotify time to update)
+            self.app_instance.after(2000, self.verify_playback_state)
+            logger.info("Scheduled playback state verification in 2 seconds.")
+            
     def periodic_update_devices(self):
         logger.info("Running periodic devices update.")
         self.get_update_devices()        
@@ -559,3 +589,13 @@ class AppPresenter:
             logger.debug(f"Current frame ({type(current_frame).__name__}) does not have a set_header method, or frame is unavailable.")
 
 
+    def verify_playback_state(self):
+        """Fetches the actual state from Spotify after a short delay and clears the flag."""
+        logger.info("Verifying playback state from Spotify server...")
+        
+        self.playback_service.fetch_and_cache_current_state() 
+        self.update_header_only()
+        logger.info("Playback state verified and UI updated.")
+        
+        # CRITICAL: Clear the flag after verification is complete
+        self.local_update_pending = False

@@ -43,26 +43,39 @@ from Model.app_state import SPOTIFY_SERVICE
 from select import select 
 from Model.playback_service import PlaybackService
 
+global app_presenter_instance_global
+app_presenter_instance_global = None
+
 playback_service = PlaybackService(spotify_client=SPOTIFY_SERVICE.sp)
 #album_service = AlbumService(spotify_client=SPOTIFY_SERVICE.sp) # <-- Initialize AlbumService here
 
 def initiate_external_spotify_poll():
     """
     Calls the actual PlaybackService function to fetch data from Spotify 
-    and write to DATASTORE with dynamic expiry time.
+    ONLY IF the global flag is not set.
     """
+    # Use the global instance to check the flag
+    if app_presenter_instance_global and app_presenter_instance_global.local_update_pending:
+        logger.info("Skipping automatic poll because a local update is pending.")
+        return
+
     playback_service.fetch_and_cache_current_state()
-    
+            
+            
 def main():
     from View.view import tkinterApp 
     from Presenter.app_presenter import AppPresenter 
     from Presenter.view_interface import ISpotifyView
     # 1. Initialize the top-level application instance (View)
-    presenter = AppPresenter(view=None, app_instance=None)
+    local_presenter = AppPresenter(view=None, app_instance=None)
+
     #album_service=AlbumService(view=None, app_instance=None)
 
+    global app_presenter_instance_global
+    app_presenter_instance_global = local_presenter
+    
     # 2. Initialize the Presenter, linking View and Model
-    app = tkinterApp(presenter_instance=presenter) 
+    app = tkinterApp(presenter_instance=local_presenter) 
     
     # 3. Give the View a reference to the Presenter
     if not hasattr(app, 'now_playing_frame'):
@@ -70,11 +83,11 @@ def main():
     if not isinstance(app.now_playing_frame, ISpotifyView):
          raise TypeError("app.now_playing_frame must implement ISpotifyView interface.")
 
-    presenter._view = app.now_playing_frame
-    presenter.app_instance = app
+    local_presenter._view = app.now_playing_frame
+    local_presenter.app_instance = app
 
     # 4. Bind keyboard events to the Presenter's handler
-    app.bind('<Key>', presenter.onKeyPress)
+    app.bind('<Key>', local_presenter.onKeyPress)
 
     # 5. Setup the UDP socket listener
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -88,7 +101,8 @@ def main():
         for socket_in in read_sockets:
             data, _ = socket_in.recvfrom(128)
             # Pass input data to the Presenter
-            presenter.process_input_event(app, data)
+            logger.info(f"DATA: {data}")
+            local_presenter.process_input_event(data)
         
         # Reschedule this loop
         app.after(50, periodic_update_loop) # Run every 50ms
@@ -101,11 +115,11 @@ def main():
         
     # 7. Start the periodic updates and the main GUI loop
     periodic_update_loop()
-    app.after(1000, presenter.update_playback_info) 
+    app.after(1000, local_presenter.update_playback_info) 
     app.after(100, periodic_spotify_poll_timer) # Start the 5-second polling timer shortly after app start
     #presenter.periodic_now_playing_update() 
     #presenter.periodic_update_devices()
-    presenter.on_app_start() # Initiates the app's initial state
+    local_presenter.on_app_start() # Initiates the app's initial state
     app.mainloop()
 
 if __name__ == "__main__":

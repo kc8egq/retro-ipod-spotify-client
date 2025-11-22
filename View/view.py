@@ -353,13 +353,6 @@ class StartPage(tk.Frame):
     def __init__(self, parent, controller):  
         tk.Frame.__init__(self, parent) 
         self._update_id = None
-        # self.green_arrow_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_grn.png')))
-        # self.black_arrow_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_blk.png')))
-        # self.empty_arrow_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_empty.png')))
-        # self.play_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_play.png')))
-        # self.pause_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_pause.png')))
-        # self.space_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_space.png')))
-        # self.wifi_image = ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_wifi.png')))
         self.app_images = controller.app_images 
         
         self.configure(bg=SPOT_BLACK)
@@ -368,12 +361,10 @@ class StartPage(tk.Frame):
         self.header_label = tk.Label(header_container, text ="sPot", font = LARGEFONT, background=SPOT_BLACK, foreground=SPOT_GREEN) 
         self.header_label.grid(sticky='we', column=1, row=0, padx=(0, 10))
         
-        # --- MODIFIED: Use the persistent references for initial setup ---
         self.play_indicator = tk.Label(header_container, image=self.app_images['space'], background=SPOT_BLACK)
         self.play_indicator.grid(sticky='w', column=0, row=0, padx=(70 * SCALE,0))
         self.wifi_indicator = tk.Label(header_container, image=self.app_images['space'], background=SPOT_BLACK)
         self.wifi_indicator.grid(sticky='w', column=2, row=0, padx=(0,90 * SCALE))
-        # --- END MODIFIED ---
 
         header_container.grid_columnconfigure(1, weight=1)
         self.grid_columnconfigure(0, weight=1)

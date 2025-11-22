@@ -1,1 +1,0 @@
-sudo dd if=/dev/disk4 of=/Users/kennethsebastian/Documents/raspberryPiZeroW/raspberrypiZeroW2_softbeardIpod_10_6_2025.v1.2.2.img bs=4m status=progress

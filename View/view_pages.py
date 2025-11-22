@@ -1,4 +1,5 @@
 import logging
+import subprocess
 
 from Model.domain_objects import Artists, CurrentUsersPlaylists, Cursors, PlaylistItems, PlaylistTracks, SavedAlbums, ShowEpisodes, TopTracksResponse, UserSavedShows
 logger = logging.getLogger(__name__)
@@ -621,19 +622,117 @@ class AlbumsTracks(MenuPage):
             logger.warning("Could not determine selected track URI or presenter not available.")
     
         
-class NewReleasesPage(MenuPage):
-    def __init__(self, previous_page):
-        super().__init__("New Releases", previous_page, has_sub_page=True)
+class SettingsDetailMenu(MenuPage):
+    def __init__(self, previous_page, setting_name, items):
+        # We set the header dynamically based on the setting name
+        super().__init__(f"{setting_name} Details", previous_page, has_sub_page=False)
+        self.items = items or []
+        logger.info(f"Details menu for {setting_name} initialized.")
 
-    def get_content(self):
-        return DATASTORE.get_all_new_releases()
+    def total_size(self):
+        return len(self.items)
 
     def page_at(self, index):
-        # This is a placeholder. You'll need to implement
-        # the correct logic for rendering a new release album page.
-        album_data = self.get_content()[index]
-        album_obj = album_data['album']
-        return SingleAlbumPage(album_obj, self)
+        # In a real app, this might return a specific action/URI
+        return self.items[index]
+
+    def get_pages(self):
+        return self.items
+
+    def nav_select(self):
+        # When selected, just return the name of the item
+        return self.page_at(self.index)
+
+# The main Settings Page
+class SettingsPage(MenuPage):
+    def __init__(self, previous_page, artists_info=None):
+        super().__init__("Settings", previous_page, has_sub_page=True)
+        
+        self.settings_items = [
+            {"name": "Wi-Fi Settings", "type": "wifi"},
+            {"name": "Bluetooth Settings", "type": "bluetooth"},
+            {"name": "Other Settings", "type": "other"},
+        ]
+        
+        self.artists_info = artists_info or Artists(
+            href="", limit=0, next=None, cursors=Cursors(after=None, before=None), total=0, items=[]
+        )
+        logger.info(f"Settings initialized with {len(self.settings_items)} static items.")
+
+    def get_pages(self):
+        return [item["name"] for item in self.settings_items]
+    
+    def total_size(self):
+        return len(self.settings_items) 
+
+    def run_bluetoothctl_devices(self):
+        """
+        Executes 'bluetoothctl devices' and returns a list of discovered devices.
+        Each item in the list will be a formatted string (e.g., "MAC Address - Name").
+        """
+        try:
+            # Run the command and capture its output
+            result = subprocess.run(
+                ['bluetoothctl', 'devices'],
+                capture_output=True,
+                text=True,
+                check=True,
+                encoding='utf-8'
+            )
+            output = result.stdout.strip()
+            
+            # Parse the output line by line
+            devices_list = []
+            for line in output.split('\n'):
+                # Output format is typically "Device MAC_ADDRESS Device_Name"
+                if line.startswith("Device"):
+                    parts = line.split(maxsplit=2)
+                    if len(parts) == 3:
+                        # Format as "Name (MAC_ADDRESS)" or similar
+                        devices_list.append(f"{parts[2]} ({parts[1]})")
+            
+            if not devices_list:
+                return ["No Bluetooth devices found/paired."]
+            
+            return devices_list
+
+        except FileNotFoundError:
+            logger.error("The 'bluetoothctl' command was not found. Is BlueZ installed?")
+            return ["Error: 'bluetoothctl' command not found."]
+        except subprocess.CalledProcessError as e:
+            logger.error(f"Command 'bluetoothctl devices' failed: {e.stderr}")
+            return [f"Error running command: {e.stderr.strip()}"]
+        except Exception as e:
+            logger.error(f"An unexpected error occurred: {e}")
+            return [f"An unexpected error occurred: {e}"]
+
+    def page_at(self, index):
+        selected_setting = self.settings_items[index]
+        setting_type = selected_setting["type"]
+        setting_name = selected_setting["name"]
+
+        logger.info(f"Navigating to {setting_name}")
+
+        if setting_type == "wifi":
+            wifi_options = ["Connect to Network", "Scan for Networks", "Wi-Fi Status"]
+            return SettingsDetailMenu(self, setting_name, wifi_options)
+        
+        elif setting_type == "bluetooth":
+            # --- MODIFIED SECTION ---
+            # Call the new function to get the list of devices dynamically
+            bt_devices = self.run_bluetoothctl_devices()
+            
+            # Combine static options with dynamic devices list for the menu items
+            bt_options = ["Pair New Device", "Turn Bluetooth On/Off"] + ["--- Devices ---"] + bt_devices
+            
+            return SettingsDetailMenu(self, setting_name, bt_options)
+        
+        elif setting_type == "other":
+            other_options = ["Software Update", "About Device"]
+            return SettingsDetailMenu(self, setting_name, other_options)
+
+        else:
+            return super().page_at(index)
 
 class PlaylistsPage(MenuPage,IPlaylist):
     def __init__(self, previous_page,playlists_info=None):
@@ -843,7 +942,7 @@ class RootPage(MenuPage):
         self.pages = [
             ArtistsPage(self),
             AlbumsPage(self),
-            NewReleasesPage(self),
+            SettingsPage(self),
             PlaylistsPage(self),
             ShowsPage(self),
             SearchPage(self),
