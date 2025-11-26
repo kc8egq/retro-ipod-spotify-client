@@ -11,3 +11,14 @@ Updated code: token = self.auth_manager.get_access_token()
 Install Pydantic serialization deserialization of json objects
 pip install pydantic
 pip3 install python-dotenv
+
+
+#Raspotify
+sudo useradd -r raspotify
+sudo usermod -a -G audio raspotify
+sudo chown -R raspotify:raspotify /var/cache/raspotify
+ls -ld /var/cache/raspotify
+sudo systemctl restart raspotify.service
+systemctl status raspotify.service
+#BACKUP 
+sudo dd if=/dev/disk4 of=/Users/kennethsebastian/Documents/raspberryPiZeroW/raspberrypiZeroW2_softbeardIpod_11_25_2025.v1.4.0.img bs=4m status=progress

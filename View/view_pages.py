@@ -9,6 +9,9 @@ import re as re
 from functools import lru_cache 
 from Model.app_state import SPOTIFY_SERVICE, DATASTORE 
 from Presenter.view_interface import IAlbums, IArtists, IPlaylist, IShows
+import time
+import subprocess
+import re
 
 class LineItem():
     def __init__(self, title = "", line_type = LINE_NORMAL, show_arrow = False):
@@ -623,29 +626,52 @@ class AlbumsTracks(MenuPage):
     
         
 class SettingsDetailMenu(MenuPage):
-    def __init__(self, previous_page, setting_name, items):
-        # We set the header dynamically based on the setting name
+    def __init__(self, previous_page, setting_name, items, parent_settings_page=None):
         super().__init__(f"{setting_name} Details", previous_page, has_sub_page=False)
         self.items = items or []
+        self.parent_settings_page = parent_settings_page 
         logger.info(f"Details menu for {setting_name} initialized.")
 
     def total_size(self):
         return len(self.items)
 
     def page_at(self, index):
-        # In a real app, this might return a specific action/URI
         return self.items[index]
 
     def get_pages(self):
         return self.items
 
     def nav_select(self):
-        # When selected, just return the name of the item
-        return self.page_at(self.index)
+        selected_item = self.page_at(self.index)
+        logger.info(f"Selected item: {selected_item}")
+
+        if selected_item in self.parent_settings_page.discovered_devices:
+            mac_address = self.parent_settings_page.discovered_devices[selected_item]
+            logger.info(f"Attempting to connect to MAC: {mac_address}")
+            
+            result_message = self.parent_settings_page.run_bluetoothctl_command(
+                ['connect', mac_address]
+            )
+            logger.info(f"Connection attempt result: {result_message}")
+            
+            # Returning None prevents the Presenter from attempting to navigate
+            # to a new page object that doesn't exist, which fixes both errors.
+            return None 
+
+        elif selected_item in ["Pair New Device", "Turn Bluetooth On/Off", "Connect to Network", "Scan for Networks", "Wi-Fi Status", "Software Update", "About Device"]:
+            logger.info(f"Handling static action: {selected_item}")
+            return None 
+
+        elif selected_item == "No Bluetooth devices found/paired." or selected_item.startswith("Error:"):
+            logger.info("Nothing to select/action for this informational message.")
+            return None
+
+        else:
+            return None
 
 # The main Settings Page
 class SettingsPage(MenuPage):
-    def __init__(self, previous_page, artists_info=None):
+    def __init__(self, previous_page, settings_info=None):
         super().__init__("Settings", previous_page, has_sub_page=True)
         
         self.settings_items = [
@@ -654,24 +680,51 @@ class SettingsPage(MenuPage):
             {"name": "Other Settings", "type": "other"},
         ]
         
-        self.artists_info = artists_info or Artists(
-            href="", limit=0, next=None, cursors=Cursors(after=None, before=None), total=0, items=[]
-        )
+        # ... (rest of __init__ is the same)
+        self.discovered_devices = {} 
         logger.info(f"Settings initialized with {len(self.settings_items)} static items.")
 
+    # --- Methods required by MenuPage for rendering ---
     def get_pages(self):
+        """Returns the list of names to display in the main settings menu."""
         return [item["name"] for item in self.settings_items]
     
     def total_size(self):
+        """Returns the total number of items in the main settings menu."""
         return len(self.settings_items) 
+    # --- End required methods ---
+
+    def run_bluetoothctl_command(self, command_args):
+        # ... (implementation from previous response)
+        try:
+            full_command = ['bluetoothctl'] + command_args
+            result = subprocess.run(
+                full_command,
+                capture_output=True,
+                text=True,
+                check=True,
+                encoding='utf-8',
+                timeout=10 # Added timeout for safety
+            )
+            logger.info(f"Command '{' '.join(full_command)}' succeeded.")
+            return result.stdout.strip()
+        except FileNotFoundError:
+            logger.error("The 'bluetoothctl' command was not found. Is BlueZ installed?")
+            return f"Error: 'bluetoothctl' not found."
+        except subprocess.CalledProcessError as e:
+            logger.error(f"Command failed: {e.stderr}")
+            return f"Error: {e.stderr.strip()}"
+        except subprocess.TimeoutExpired:
+            logger.error(f"Command timed out.")
+            return f"Error: Command timed out."
+        except Exception as e:
+            logger.error(f"An unexpected error occurred: {e}")
+            return f"Error: {e}"
 
     def run_bluetoothctl_devices(self):
-        """
-        Executes 'bluetoothctl devices' and returns a list of discovered devices.
-        Each item in the list will be a formatted string (e.g., "MAC Address - Name").
-        """
+        # ... (implementation from previous response)
+        self.discovered_devices.clear() 
         try:
-            # Run the command and capture its output
             result = subprocess.run(
                 ['bluetoothctl', 'devices'],
                 capture_output=True,
@@ -681,30 +734,24 @@ class SettingsPage(MenuPage):
             )
             output = result.stdout.strip()
             
-            # Parse the output line by line
             devices_list = []
             for line in output.split('\n'):
-                # Output format is typically "Device MAC_ADDRESS Device_Name"
-                if line.startswith("Device"):
-                    parts = line.split(maxsplit=2)
-                    if len(parts) == 3:
-                        # Format as "Name (MAC_ADDRESS)" or similar
-                        devices_list.append(f"{parts[2]} ({parts[1]})")
+                match = re.match(r"Device ([\w:]+) (.*)", line)
+                if match:
+                    mac_address = match.group(1)
+                    device_name = match.group(2)
+                    display_name = f"{device_name} ({mac_address})"
+                    devices_list.append(display_name)
+                    self.discovered_devices[display_name] = mac_address
             
             if not devices_list:
                 return ["No Bluetooth devices found/paired."]
             
             return devices_list
 
-        except FileNotFoundError:
-            logger.error("The 'bluetoothctl' command was not found. Is BlueZ installed?")
-            return ["Error: 'bluetoothctl' command not found."]
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Command 'bluetoothctl devices' failed: {e.stderr}")
-            return [f"Error running command: {e.stderr.strip()}"]
         except Exception as e:
-            logger.error(f"An unexpected error occurred: {e}")
-            return [f"An unexpected error occurred: {e}"]
+            logger.error(f"Error in run_bluetoothctl_devices: {e}")
+            return [f"Error listing devices: {e}"]
 
     def page_at(self, index):
         selected_setting = self.settings_items[index]
@@ -715,24 +762,21 @@ class SettingsPage(MenuPage):
 
         if setting_type == "wifi":
             wifi_options = ["Connect to Network", "Scan for Networks", "Wi-Fi Status"]
-            return SettingsDetailMenu(self, setting_name, wifi_options)
+            return SettingsDetailMenu(self, setting_name, wifi_options, parent_settings_page=self)
         
         elif setting_type == "bluetooth":
-            # --- MODIFIED SECTION ---
-            # Call the new function to get the list of devices dynamically
             bt_devices = self.run_bluetoothctl_devices()
-            
-            # Combine static options with dynamic devices list for the menu items
             bt_options = ["Pair New Device", "Turn Bluetooth On/Off"] + ["--- Devices ---"] + bt_devices
-            
-            return SettingsDetailMenu(self, setting_name, bt_options)
+            return SettingsDetailMenu(self, setting_name, bt_options, parent_settings_page=self)
         
         elif setting_type == "other":
             other_options = ["Software Update", "About Device"]
-            return SettingsDetailMenu(self, setting_name, other_options)
+            return SettingsDetailMenu(self, setting_name, other_options, parent_settings_page=self)
 
         else:
-            return super().page_at(index)
+            # If the base MenuPage defines a default page_at, call it. 
+            # Otherwise return self or a specific error page instance.
+            return self 
 
 class PlaylistsPage(MenuPage,IPlaylist):
     def __init__(self, previous_page,playlists_info=None):
