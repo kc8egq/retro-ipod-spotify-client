@@ -149,7 +149,7 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         self.track_label.grid(row=1, column=0,sticky ="we", padx=(30, 50))
         self.progress_frame = tk.Canvas(contentFrame, height=int(72 * SCALE), bg=SPOT_BLACK, highlightthickness=0)
         self.progress_frame.grid(row=4, column=0,sticky ="we", pady=(int(52 * SCALE), 0), padx=(30, 50))
-        self.progress_start_x = 0 # Define this variable somewhere if you haven't
+        self.progress_start_x = 0
         self.progress = self.progress_frame.create_rectangle(
             self.progress_start_x, 0, self.progress_start_x, int(72 * SCALE), 
             fill=SPOT_GREEN, width=0
@@ -168,11 +168,11 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         self.track_label.grid(row=1, column=0,sticky ="we", padx=(30, 50))
         self.inflated = False 
         self.progress = None
-        self.create_widgets() # This method must define self.progress, self.progress_frame etc.
+        self.create_widgets()
         self.inflated = True 
     
     def create_widgets(self):
-        self.progress_width = 375 # Replace 400 with your actual required width
+        self.progress_width = 375
 
         self.progress_start_x = 0 
         self.progress = self.progress_frame.create_rectangle(
@@ -185,8 +185,6 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         )
             
     def start_updates(self):
-        # Example function that runs every 1000ms
-        #self.update_track_info() 
         self._update_id = self.after(1000, self.start_updates)
 
     def stop_updates(self):
@@ -195,13 +193,8 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
             self.after_cancel(self._update_id)
             self._update_id = None
         
-        # Stop the Marquee's internal animation loop
         if self.track_label and hasattr(self.track_label, 'stop'):
             self.track_label.stop()     
-
-    # def update_track_info(self):
-    #     # This method likely calls the presenter to fetch the *latest* info
-    #     self.presenter.update_playback_info()
                 
     def display_playback_state(self, playback_info: GetPlaybackState):
         """
@@ -214,9 +207,6 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         if playback_info is None or playback_info.item is None:
             logger.info("Playback info or item is None. Skipping display update.")
             self.header_label.config(text="No Track Info")
-            # You should also clear other labels here if necessary
-            # self.artist_label.config(text="")
-            # ... etc
             return 
         header_text = "Yo! Now Playing"
         if playback_info and playback_info.item:
@@ -248,13 +238,12 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         self.album_label.configure(text="")
         self.elapsed_time.configure(text="00:00")
         self.remaining_time.configure(text="-00:00")
-        # Reset progress bar visual if it has been created
         if self.inflated and self.progress:
              self.progress_frame.coords(
                 self.progress, 
                 self.progress_start_x, 
                 0, 
-                self.progress_start_x, # Set width to 0
+                self.progress_start_x,
                 int(72 * SCALE)
             )
         self.cached_album = None
@@ -324,7 +313,6 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         adjusted_remaining_ms = max(0, duration_ms - adjusted_progress_ms)
 
         if self.update_time:
-            # String formatting for time
             total_seconds_progress = int(adjusted_progress_ms / 1000)
             minutes, seconds = divmod(total_seconds_progress, 60)
             progress_txt = f"{minutes:02}:{seconds:02}"
@@ -338,15 +326,13 @@ class NowPlayingFrame(tk.Frame,ISpotifyView):
         self.update_time = not self.update_time
 
         adjusted_progress_pct = min(1.0, adjusted_progress_ms / duration_ms)
-        # ^ This value is between 0.0 (0%) and 1.0 (100%)
 
         if self.inflated:
-            # 2. Use that percentage to calculate the screen coordinates
             self.progress_frame.coords(
                 self.progress, 
                 self.progress_start_x, 
                 0, 
-                self.progress_width * adjusted_progress_pct + self.progress_start_x, # <-- Calculation here
+                self.progress_width * adjusted_progress_pct + self.progress_start_x,
                 int(72 * SCALE)
             )
 class StartPage(tk.Frame): 
@@ -398,11 +384,8 @@ class StartPage(tk.Frame):
             self.listItems.append(item)
             self.arrows.append(imgLabel)
         listFrame.grid_columnconfigure(0, weight=1)
-        # listFrame.grid_columnconfigure(1, weight=1)
     
     def start_updates(self):
-        # Starts the loop
-        # ... logic ...
         self._update_id = self.after(1000, self.start_updates)
 
     def stop_updates(self):
@@ -423,24 +406,17 @@ class StartPage(tk.Frame):
         self.scrollFrame.grid_forget()
 
     def set_header(self, header=None, is_playing: bool = None, has_wifi: bool = False):
-        # Add a check to only update the header label if a string is provided
         if header is not None:
             truncd_header = header if len(header) < 20 else header[0:17] + "..."
             self.header_label.configure(text=truncd_header)
-        # else: the header label keeps its previous value
-
-        # --- CRITICAL FIX: Use the central image repository ---
-        play_image = self.app_images['space'] # Use self.app_images['space']
+        play_image = self.app_images['space'] 
         if is_playing is not None:
             play_image = self.app_images['play'] if is_playing else self.app_images['pause']
-        # --- END FIX ---
         
         self.play_indicator.configure(image = play_image)
         self.play_indicator.image = play_image
         
-        # --- CRITICAL FIX: Use the central image repository for Wi-Fi too ---
         wifi_image = self.app_images['wifi'] if has_wifi else self.app_images['space']
-        # --- END FIX ---
 
         self.wifi_indicator.configure(image = wifi_image)
         self.wifi_indicator.image = wifi_image
@@ -454,7 +430,6 @@ class StartPage(tk.Frame):
         arrow = self.arrows[index]
         arrow.grid(row=index, column=1, sticky="nsw", padx = (0, 30))
         
-        # --- MODIFIED: Use the centrally stored images ---
         if not show_arrow:
             img_key = 'arrow_empty'
         elif line_type == LINE_HIGHLIGHT:
@@ -462,17 +437,8 @@ class StartPage(tk.Frame):
         else:
             img_key = 'arrow_grn'
         
-        # Retrieve the image from the persistent global dictionary
         arrowImg = PERSISTENT_APP_IMAGES[img_key]
-        # --- END MODIFIED ---
-
         arrow.configure(background=bgColor, image=arrowImg)
-        
-        # --- CRITICAL FIX (Variation): Store the reference in a different way ---
-        # Instead of `arrow.image = arrowImg`, which might be fragile,
-        # use the widget's internal configuration management to ensure persistence.
-        
-        # This line should already be doing its job:
         arrow.image = arrowImg 
         
     
@@ -480,7 +446,6 @@ def flattenAlpha(img):
     global SCALE
     [img_w, img_h] = img.size
     img = img.resize((int(img_w * SCALE), int(img_h * SCALE)), Image.Resampling.LANCZOS)
-    #img = img.resize((int(img_w * SCALE), int(img_h * SCALE)), Image.ANTIALIAS) #The ANTIALIAS filter was deprecated in Pillow versions 7.0+ and completely removed in version 10.0 (released July 2023). 
     alpha = img.split()[-1]
     ab = alpha.tobytes()
     checked = []
@@ -506,7 +471,6 @@ class tkinterApp(tk.Tk):
         self.presenter = presenter_instance 
         tk.Tk.__init__(self, *args, **kwargs) 
         
-        # --- FIX 2: CALCULATE SCALE FIRST AND DECLARE GLOBALS ---
         global SCALE
         
         self.OS_TYPE = platform.system()
@@ -517,9 +481,6 @@ class tkinterApp(tk.Tk):
         else:
             self.attributes('-fullscreen', True)
             SCALE = self.winfo_screenheight() / 930
-        # --- END FIX 2 ---
-
-        # --- FIX 3: Define app_images AFTER SCALE IS SET ---
         global PERSISTENT_APP_IMAGES
         PERSISTENT_APP_IMAGES = {
             'arrow_grn': ImageTk.PhotoImage(flattenAlpha(Image.open('View/images/pod_arrow_grn.png'))),
@@ -546,64 +507,58 @@ class tkinterApp(tk.Tk):
         
         self.container = tk.Frame(self)  
         self.container.pack(side = "top", fill = "both", expand = True)  
-
-        # REMOVE the problematic separate now_playing_frame initialization here, 
-        # it is created in the loop below anyway.
-        # self.now_playing_frame = NowPlayingFrame(parent=self.container, presenter=self.presenter) 
-        # self.now_playing_frame.grid(row=0, column=0, sticky="nsew")
-        
         self.container.grid_rowconfigure(0, weight = 1) 
         self.container.grid_columnconfigure(0, weight = 1) 
    
-        self.frames = {}   
+        self.frames = {}  
    
-        self.frames = {}   
-   
-        for F in (StartPage, NowPlayingFrame, SearchFrame): 
-            frame = F(self.container, self) 
-            self.frames[F] = frame  
-            frame.grid(row = 0, column = 0, sticky ="nsew") 
+        for F in (StartPage, NowPlayingFrame, SearchFrame, ShutdownFrame): 
+                frame = F(self.container, self) 
+                self.frames[F] = frame  
+                frame.grid(row = 0, column = 0, sticky ="nsew") 
    
         self.show_frame(StartPage) 
         
-        # --- FIX: Re-add the specific attribute needed by main() ---
-        # Get the instance from the frames dictionary
         self.now_playing_frame = self.frames[NowPlayingFrame]
    
         self.show_frame(StartPage) 
     
     def on_app_close(self):
+        """Custom handler for closing the application."""
         if self._is_closing:
             os._exit(0) 
 
         self._is_closing = True
         logger.info("Application shutting down...")
         
+        self.show_frame(ShutdownFrame)
+        self.update()
+
         if self._after_id:
             self.after_cancel(self._after_id)
             self._after_id = None
             
-        # Ensure all frames are stopped
         for frame_class in self.frames:
             frame_instance = self.frames[frame_class]
-            if hasattr(frame_instance, 'stop_updates'):
+            if hasattr(frame_instance, 'stop_updates') and frame_class != ShutdownFrame:
                 frame_instance.stop_updates()
                 
-        # Call stop_updates on the separately instantiated frame too (if it's different)
         if hasattr(self.now_playing_frame, 'stop_updates'):
              self.now_playing_frame.stop_updates()
-             
+
         try:
             self.unbind('<Key>')
         except tk.TclError:
             pass
+            
+        self.after(3000, self.force_exit)
 
+    def force_exit(self):
         try:
             self.destroy() 
         except tk.TclError:
             logger.info("TclError caught during destroy(), forcing system exit.")
-        
-        os._exit(0) 
+        os._exit(0)
    
     def show_frame(self, cont): 
         frame = self.frames[cont] 
@@ -630,3 +585,18 @@ class tkinterApp(tk.Tk):
         else:
             logger.info("Presenter has no valid GetPlaybackState data cached yet.")
         self.show_frame(NowPlayingFrame)
+
+class ShutdownFrame(tk.Frame):
+    def __init__(self, parent, controller):
+        tk.Frame.__init__(self, parent)
+        self.controller = controller
+        self.configure(bg=SPOT_BLACK) 
+
+        label = tk.Label(
+            self, 
+            text="Shutting down...", 
+            font=LARGEFONT,
+            background=SPOT_BLACK, 
+            foreground=SPOT_GREEN
+        )
+        label.pack(pady=100, padx=10)
