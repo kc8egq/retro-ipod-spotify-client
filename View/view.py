@@ -520,9 +520,7 @@ class tkinterApp(tk.Tk):
         self.show_frame(StartPage) 
         
         self.now_playing_frame = self.frames[NowPlayingFrame]
-   
-        self.show_frame(StartPage) 
-    
+       
     def on_app_close(self):
         """Custom handler for closing the application."""
         if self._is_closing:

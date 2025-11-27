@@ -42,7 +42,9 @@ from View.view import tkinterApp # Main View
 from Model.app_state import SPOTIFY_SERVICE 
 from select import select 
 from Model.playback_service import PlaybackService
+import signal 
 
+app_instance_global = None 
 global app_presenter_instance_global
 app_presenter_instance_global = None
 
@@ -61,12 +63,23 @@ def initiate_external_spotify_poll():
 
     playback_service.fetch_and_cache_current_state()
             
+def signal_handler(signum, frame):
+    """Handles system termination signals gracefully."""
+    logger.info(f"Signal {signum} received. Initiating graceful shutdown via signal handler.")
+    if app_instance_global:
+        # Call the existing shutdown logic defined in your View class
+        app_instance_global.on_app_close() 
+    else:
+        # Fallback if the app instance isn't ready for some reason
+        import os
+        os._exit(1)
             
 def main():
     from View.view import tkinterApp 
     from Presenter.app_presenter import AppPresenter 
     from Presenter.view_interface import ISpotifyView
     # 1. Initialize the top-level application instance (View)
+    global app_instance_global 
     local_presenter = AppPresenter(view=None, app_instance=None)
 
     #album_service=AlbumService(view=None, app_instance=None)
@@ -76,7 +89,10 @@ def main():
     
     # 2. Initialize the Presenter, linking View and Model
     app = tkinterApp(presenter_instance=local_presenter) 
+    app_instance_global = app 
     
+    signal.signal(signal.SIGINT, signal_handler)
+    signal.signal(signal.SIGTERM, signal_handler)
     # 3. Give the View a reference to the Presenter
     if not hasattr(app, 'now_playing_frame'):
         raise AttributeError("tkinterApp failed to initialize 'now_playing_frame' in its constructor.")
