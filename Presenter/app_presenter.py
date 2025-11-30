@@ -21,6 +21,7 @@ class AppPresenter:
     def __init__(self, view: ISpotifyView, app_instance =None):
         self._view = view
         self.app_instance = app_instance
+        self.is_wheel_locked = False 
         self.current_page = None 
         self.last_interaction = time.time()
         self.SCREEN_TIMEOUT_SECONDS = 60
@@ -36,6 +37,21 @@ class AppPresenter:
         self.playback_state = None 
         self.local_update_pending = False 
 
+
+    def set_wheel_lock_status(self, status: bool):
+        """Updates the internal status based on GPIO monitor."""
+        self.is_wheel_locked = status
+        # Optional: You might want to update the UI to show a locked icon
+
+    def process_input_event(self, data):
+        """Processes input events ONLY if not locked.
+           This check is also handled in main.py, but good to have here too."""
+        if self.is_wheel_locked:
+            logger.info(f"Ignoring input event {data} because the wheel is locked.")
+            return
+        # ... existing logic to handle input data ...
+        pass
+    
     def switch_to_search_view(self):
         from View.view import SearchFrame
 

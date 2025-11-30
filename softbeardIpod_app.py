@@ -43,10 +43,14 @@ from Model.app_state import SPOTIFY_SERVICE
 from select import select 
 from Model.playback_service import PlaybackService
 import signal 
+import threading
+from power_monitor import PowerMonitor 
+
 
 app_instance_global = None 
 global app_presenter_instance_global
 app_presenter_instance_global = None
+power_monitor_thread = None
 
 playback_service = PlaybackService(spotify_client=SPOTIFY_SERVICE.sp)
 #album_service = AlbumService(spotify_client=SPOTIFY_SERVICE.sp) # <-- Initialize AlbumService here
@@ -79,20 +83,59 @@ def main():
     from Presenter.app_presenter import AppPresenter 
     from Presenter.view_interface import ISpotifyView
     # 1. Initialize the top-level application instance (View)
-    global app_instance_global 
+    global app_instance_global, app_presenter_instance_global, power_monitor_thread
     local_presenter = AppPresenter(view=None, app_instance=None)
 
-    #album_service=AlbumService(view=None, app_instance=None)
-
-    global app_presenter_instance_global
     app_presenter_instance_global = local_presenter
     
     # 2. Initialize the Presenter, linking View and Model
     app = tkinterApp(presenter_instance=local_presenter) 
     app_instance_global = app 
     
+     # --- New Functionality: Power Monitoring Callbacks ---
+    def handle_gpio_update_callback(battery_state, wheel_lock_state):
+        """
+        This runs in the separate PowerMonitor thread. 
+        It MUST schedule updates to the GUI/Presenter using app.after_idle() 
+        for thread safety.
+        """
+        # Check if the main application instance has a valid 'after_idle' method
+        if app_instance_global and hasattr(app_instance_global, 'after_idle'):
+            # Schedule the UI/Presenter update safely on the main Tkinter thread
+            app_instance_global.after_idle(update_app_state_from_gpio, battery_state, wheel_lock_state)
+        else:
+            # The main loop isn't running yet, just log for now
+            logger.debug("Cannot schedule GPIO update yet, main loop not active.")
+
+    def update_app_state_from_gpio(battery_state, wheel_lock_state):
+        """
+        This runs on the main Tkinter thread.
+        It updates the Presenter's state and triggers shutdown if necessary.
+        """
+        # 1. Handle Wheel Lock State (Block Input Processing)
+        # Assuming HIGH means unlocked/safe, LOW means locked/blocked
+        is_locked = not wheel_lock_state 
+        local_presenter.set_wheel_lock_status(is_locked)
+        logger.debug(f"Main thread updated wheel lock status to is_locked={is_locked}")
+
+        # 2. Handle Battery State (Initiate Shutdown)
+        # Assuming HIGH means OK, LOW means critical/shutdown needed
+        if not battery_state:
+            logger.critical("Critical low battery signal detected. Initiating system shutdown.")
+            # Trigger your shutdown script here
+            import subprocess
+            subprocess.Popen(['python3', 'trigger_shutdown_and_halt.py'])
+            # We initiate a graceful app shutdown too
+            app_instance_global.on_app_close()
+
+    # 3. Start the Power Monitor Thread
+    power_monitor_thread = PowerMonitor(callback_func=handle_gpio_update_callback)
+    power_monitor_thread.start()
+   
+    
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
+    
     # 3. Give the View a reference to the Presenter
     if not hasattr(app, 'now_playing_frame'):
         raise AttributeError("tkinterApp failed to initialize 'now_playing_frame' in its constructor.")
@@ -116,10 +159,11 @@ def main():
         read_sockets, _, _ = select(socket_list, [], [], 0)
         for socket_in in read_sockets:
             data, _ = socket_in.recvfrom(128)
-            # Pass input data to the Presenter
-            logger.info(f"DATA: {data}")
-            local_presenter.process_input_event(data)
-        
+            if local_presenter.is_wheel_locked:
+                logger.info(f"Input event received but ignored due to wheel lock: {data}")
+            else:
+                logger.info(f"Processing input event: {data}")
+                local_presenter.process_input_event(data)        
         # Reschedule this loop
         app.after(50, periodic_update_loop) # Run every 50ms
 
@@ -136,8 +180,18 @@ def main():
     #presenter.periodic_now_playing_update() 
     #presenter.periodic_update_devices()
     local_presenter.on_app_start() # Initiates the app's initial state
-    app.mainloop()
+    
+    try:
+        # Move the power monitor start here, right before mainloop()
+        power_monitor_thread = PowerMonitor(callback_func=handle_gpio_update_callback)
+        power_monitor_thread.start()
+        logger.info("Starting Tkinter main loop and PowerMonitor thread.")
+        app.mainloop()
+    finally:
+        logger.info("tkinter main loop finished. Stopping PowerMonitor thread.")
+        if power_monitor_thread:
+            power_monitor_thread.stop()
+            power_monitor_thread.join() # Wait for the thread to clean up GPIO
 
 if __name__ == "__main__":
     main()
-    
