@@ -1,5 +1,6 @@
 import logging
 import subprocess
+import os
 
 from Model.domain_objects import Artists, CurrentUsersPlaylists, Cursors, PlaylistItems, PlaylistTracks, SavedAlbums, ShowEpisodes, TopTracksResponse, UserSavedShows
 logger = logging.getLogger(__name__)
@@ -264,6 +265,12 @@ class MenuPage():
 
     def render(self):
         lines = []
+        
+        if not self.has_sub_page and isinstance(self, ShutdownPage):
+         logger.debug(f"Rendering suppressed for action page: {self.header}")
+         # Return a minimal rendering object that doesn't cause errors
+         return MenuRendering(self.header, [], 0, 0)
+     
         total_size = self.total_size()
         # Get the list of items to display (can be strings or page objects)
         display_items = self.get_pages() 
@@ -976,7 +983,54 @@ class SingleShow(MenuPage):
 
         else:
             logger.warning("Could not determine selected track URI or presenter not available.")
-                    
+
+class ShutdownPage(MenuPage):
+    def __init__(self, previous_page):
+        super().__init__("Shutdown", previous_page, has_sub_page=False)
+        self.logger = logging.getLogger(self.__class__.__name__)
+
+        # --- Dynamic Path Calculation ---
+        # Get the directory of the current file (view_pages.py or wherever this class lives)
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        
+        # Go up one level (to the parent directory)
+        parent_dir = os.path.dirname(current_dir)
+        
+        # Construct the full path to the shutdown script
+        script_name = "trigger_shutdown_and_halt.py"
+        script_path = os.path.join(parent_dir, script_name)
+        # --------------------------------
+
+        # Define the command you want to run with sudo using the full path
+        self.shutdown_command = ["sudo", "python3", script_path]
+        
+        self.logger.info(f"Shutdown script path set to: {script_path}")
+
+
+    def nav_select(self):
+        """
+        When selected, this option runs the external shutdown script immediately.
+        """
+        self.logger.info("Shutdown option selected. Executing system halt script...")
+        try:
+            # Execute the command using the constructed full path
+            # Your external script handles the actual app shutdown and system halt
+            subprocess.run(self.shutdown_command, check=True, 
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            
+            self.logger.info("Command executed successfully (system should be halting now).")
+
+        except subprocess.CalledProcessError as e:
+            self.logger.error(f"Shutdown command failed with return code {e.returncode}: {e.stderr}")
+            self.logger.error(f"Error output: {e.stderr}")
+        except FileNotFoundError:
+            # This might happen if 'sudo' isn't in the PATH, or if the script path is truly wrong
+            self.logger.error(f"Error: Command or script not found. Check path: {self.shutdown_command[2]}")
+        
+        # Return None as the application closes externally
+        return None
+
+                        
 class RootPage(MenuPage):
     def __init__(self, previous_page):
         super().__init__("sPot", previous_page, has_sub_page=True)
@@ -990,7 +1044,8 @@ class RootPage(MenuPage):
             PlaylistsPage(self),
             ShowsPage(self),
             SearchPage(self),
-            NowPlayingPage(self, "Now Playing", NowPlayingCommand())
+            NowPlayingPage(self, "Now Playing", NowPlayingCommand()),
+            ShutdownPage(self) 
         ]
         self.logger.info(f"Main menu created with {len(self.pages)} items.")
         for page in self.pages:

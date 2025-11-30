@@ -263,7 +263,13 @@ class AppPresenter:
         logger.info(f"Navigating away from {self.current_page.header} via select press.")
         
         next_page = self.current_page.nav_select()
-
+        
+        if next_page is None:
+            logger.info("Navigation select returned None. Assuming shutdown initiated externally. Stopping presenter actions.")
+            # The external script trigger_shutdown_and_halt.py is running now.
+            # We exit this function immediately and stop processing further input events.
+            return
+        
         if next_page:
             if isinstance(next_page, ArtistsTopTracks):
                 logger.info(f"Handling navigation to ArtistsTopTracks page for URI: {next_page.artist_uri}")
