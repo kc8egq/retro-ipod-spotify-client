@@ -14,6 +14,8 @@
 #define CLOCK_PIN 23
 #define DATA_PIN 27
 #define HAPTIC_PIN 26
+// Hold switch (shared with power_monitor.py's WHEEL_LOCK_PIN). Pulled up; LOW = hold on.
+#define HOLD_PIN 22
 #define BIT_COUNT 32
 #define PORT 9090 
 #define MAXLINE 1024 
@@ -96,7 +98,8 @@ void sendPacket() {
     uint8_t wheelPosition = (bits >> 16) & 0xFF;
     // send haptics every other position. too sensitive otherwise
     if (wheelPosition != lastPosition && wheelPosition % 2 == 0) {
-        if (hapticWaveId != -1) {
+        // no buzz while the hold switch is on (the app ignores input then too)
+        if (hapticWaveId != -1 && gpioRead(HOLD_PIN) != 0) {
             gpioWaveTxSend(hapticWaveId, PI_WAVE_MODE_ONE_SHOT);
         }
         lastPosition = wheelPosition;
@@ -193,11 +196,15 @@ int main(void *args){
     hapticWaveId = gpioWaveCreate();
     gpioSetPullUpDown(CLOCK_PIN, PI_PUD_UP);
     gpioSetPullUpDown(DATA_PIN, PI_PUD_UP);
+    gpioSetMode(HOLD_PIN, PI_INPUT);
+    gpioSetPullUpDown(HOLD_PIN, PI_PUD_UP);
     gpioSetAlertFunc(CLOCK_PIN, onClockEdge);
     gpioSetAlertFunc(DATA_PIN, onDataEdge);
 
+    // The work happens in the alert callbacks (pigpio's own thread);
+    // sleep here instead of busy-waiting, which pinned a CPU core at 100%.
     while(1) {
-
+        gpioSleep(PI_TIME_RELATIVE, 1, 0);
     };
     gpioTerminate();
 }

@@ -1,0 +1,12 @@
+[Unit]
+Description=Sync Witty Pi RTC from network time (softbeardIpod)
+After=wittypi.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/softbeard-rtc-sync.sh
+TimeoutStartSec=10min
+
+[Install]
+WantedBy=multi-user.target

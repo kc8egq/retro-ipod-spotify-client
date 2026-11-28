@@ -38,6 +38,22 @@ ssh softbeardIpod.local 'tail -40 /tmp/start_retro-ipod-spotify-client_debug.log
 If `softbeardIpod_app.py` is missing from `ps` but `clickwheel/click` is running, the app crashed at startup:
 haptics work, screen stays blank. Read the start log for the traceback.
 
+**Screen blank but the app is running?** Take a screenshot of what X is drawing:
+
+```bash
+ssh softbeardIpod.local 'sudo env DISPLAY=:0 XAUTHORITY=/home/kennethsebastian/.Xauthority /home/kennethsebastian/env/bin/python -c "from PIL import ImageGrab; ImageGrab.grab(xdisplay=\":0\").save(\"/tmp/screen.png\")"' && scp softbeardIpod.local:/tmp/screen.png .
+```
+
+If the screenshot shows the menu, the SPI panel (ST7789) has lost its init state. Re-send it the
+start-up sequence (seen 2026-11-28, fixed it without a reboot):
+
+```bash
+ssh softbeardIpod.local 'X="sudo env DISPLAY=:0 XAUTHORITY=/home/kennethsebastian/.Xauthority"; $X xrandr --output Unknown19-1 --off; sleep 2; $X xrandr --output Unknown19-1 --auto'
+```
+
+If that doesn't help, check whether the backlight is lit: lit but no picture → loose ribbon/SPI/DC wire;
+completely dark → panel power or backlight (GPIO 18) wiring.
+
 ---
 
 ## Incident: 2026-11-28 — no SSH, blank screen, haptics still working
