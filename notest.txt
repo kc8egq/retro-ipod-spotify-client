@@ -8,3 +8,31 @@ Original code: token = self.auth_manager.get_access_token(as_dict=False)
 Updated code: token = self.auth_manager.get_access_token()
 
 ./env/lib/python3.11/site-packages/spotipy/client.py
+Install Pydantic serialization deserialization of json objects
+pip install pydantic
+pip3 install python-dotenv
+
+
+#Raspotify
+sudo useradd -r raspotify
+sudo usermod -a -G audio raspotify
+sudo chown -R raspotify:raspotify /var/cache/raspotify
+ls -ld /var/cache/raspotify
+sudo systemctl restart raspotify.service
+systemctl status raspotify.service
+#BACKUP 
+sudo dd if=/dev/disk4 of=/Users/kennethsebastian/Documents/raspberryPiZeroW/raspberrypiZeroW2_softbeardIpod_11_25_2025.v1.4.0.img bs=4m status=progress
+
+
+#Shutting down
+sudo apt update
+sudo apt install python3-gi python3-gi-cairo gir1.2-glib-2.0
+pip3 install dbus-python
+
+
+wget https://www.uugear.com/repo/WittyPi4/install.sh
+sudo sh install.sh
+
+>>> All done. Please reboot your Pi to have UWI server running :-)
+With default settings, the web interface URL is http://raspberrypi:8000/
+If you have problem accessing UWI from another device, please run the 'diagnose.sh' script in 'uwi' directory.
