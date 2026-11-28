@@ -11,7 +11,7 @@ class PowerMonitor(threading.Thread):
         super().__init__(daemon=True)
         self.callback_func = callback_func
         self.BATTERY_PIN = 4
-        self.WHEEL_LOCK_PIN = 12
+        self.WHEEL_LOCK_PIN = 22
         self.POLL_INTERVAL_SECONDS = 1
         self._running = True
 
@@ -28,8 +28,8 @@ class PowerMonitor(threading.Thread):
             try:
                 battery_state = GPIO.input(self.BATTERY_PIN)
                 wheel_lock_state = GPIO.input(self.WHEEL_LOCK_PIN)
-                logger.info(f"Battery State: {battery_state}") 
-                logger.info(f"Wheel Lock State: {wheel_lock_state}")
+                logger.debug(f"Battery State: {battery_state}") 
+                logger.debug(f"Wheel Lock State: {wheel_lock_state}")
                 # Pass the states back to the main thread via the callback
                 self.callback_func(battery_state, wheel_lock_state)
                 

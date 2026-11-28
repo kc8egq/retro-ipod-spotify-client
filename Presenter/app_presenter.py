@@ -145,18 +145,25 @@ class AppPresenter:
 
         c = event.keycode
         if (c == UP_KEY_CODE):
+            logger.info("UP_KEY")
             self.on_up_pressed()
         elif (c == DOWN_KEY_CODE):
+            logger.info("DOWN_KEY_CODE")
             self.on_down_pressed()
         elif (c == RIGHT_KEY_CODE):
+            logger.info("RIGHT_KEY_CODE")
             self.on_select_pressed()
         elif (c == LEFT_KEY_CODE):
+            logger.info("LEFT_KEY_CODE")
             self.on_back_pressed()
         elif (c == NEXT_KEY_CODE):
+            logger.info("NEXT_KEY_CODE")
             self.on_next_pressed()
         elif (c == PREV_KEY_CODE):
+            logger.info("PREV_KEY_CODE")
             self.on_prev_pressed()
         elif (c == PLAY_KEY_CODE):
+            logger.info("PLAY_KEY_CODE")
             self.on_play_pressed()
         else:
             logger.warning("unrecognized key: ", c)
