@@ -9,3 +9,67 @@ Agent registered
 Device AC:80:0A:1B:A7:0D WH-1000XM5
 Device E4:22:A5:65:F4:CD PLT_BBFIT
 
+ ls /usr/share/sounds/alsa/
+Front_Center.wav  Front_Left.wav  Front_Right.wav  Noise.wav  Rear_Center.wav  Rear_Left.wav  Rear_Right.wav  Side_Left.wav  Side_Right.wav
+
+
+aplay /usr/share/sounds/alsa/Front_Right.wav
+
+sudo systemctl restart raspotify.service
+ sudo systemctl disable bluealsa-aplay.service
+
+journalctl -u raspotify.service -n 20 --no-pager
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z WARN  librespot_playback::player] <spotify:track:1JSTJqkT5qHq8MDJnJbRE1> is not available
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Skipping to next track, unable to load track <SpotifyId("spotify:track:1JSTJqkT5qHq8MDJnJbRE1")>: ()
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Track should be available, but no alternatives found.
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z WARN  librespot_playback::player] <spotify:track:003vvx7Niy0yvhvHt4a68B> is not available
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Skipping to next track, unable to load track <SpotifyId("spotify:track:003vvx7Niy0yvhvHt4a68B")>: ()
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Track should be available, but no alternatives found.
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z WARN  librespot_playback::player] <spotify:track:2nLtzopw4rPReszdYBJU6h> is not available
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Skipping to next track, unable to load track <SpotifyId("spotify:track:2nLtzopw4rPReszdYBJU6h")>: ()
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Track should be available, but no alternatives found.
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z WARN  librespot_playback::player] <spotify:track:5DnT9a5IM3eMjKgXTWVJvi> is not available
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Skipping to next track, unable to load track <SpotifyId("spotify:track:5DnT9a5IM3eMjKgXTWVJvi")>: ()
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Track should be available, but no alternatives found.
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z WARN  librespot_playback::player] <spotify:track:2s1sdSqGcKxpPr5lCl7jAV> is not available
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Skipping to next track, unable to load track <SpotifyId("spotify:track:2s1sdSqGcKxpPr5lCl7jAV")>: ()
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Track should be available, but no alternatives found.
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z WARN  librespot_playback::player] <spotify:track:1zwMYTA5nlNjZxYrvBB2pV> is not available
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Skipping to next track, unable to load track <SpotifyId("spotify:track:1zwMYTA5nlNjZxYrvBB2pV")>: ()
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Track should be available, but no alternatives found.
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z WARN  librespot_playback::player] <spotify:track:75JFxkI2RXiU7L9VXzMkle> is not available
+Nov 22 14:36:12 softbeardIpod librespot[1099]: [2025-11-22T19:36:12Z ERROR librespot_playback::player] Skipping to next track, unable to load track <SpotifyId("spotify:track:75JFxkI2RXiU7L9VXzMkle")>: ()
+
+
+Nov 22 14:53:03 softbeardIpod systemd[1]: Started raspotify.service - Raspotify (Spotify Connect Client).
+Nov 22 14:55:29 softbeardIpod librespot[651]: [2025-11-22T19:55:29Z WARN  librespot_connect::state::context] couldn't load context info because: context is not available. type: Default
+Nov 22 14:55:29 softbeardIpod librespot[651]: [2025-11-22T19:55:29Z ERROR librespot_playback::player] Unable to load audio item: Error { kind: NotFound, error: StatusCode(404) }
+Nov 22 14:55:29 softbeardIpod librespot[651]: [2025-11-22T19:55:29Z ERROR librespot_playback::player] Skipping to next track, unable to load track <SpotifyId("spotify:episode:7MUr1tQUGkjYHtDPf7T90o")>: ()
+Nov 22 14:55:29 softbeardIpod librespot[651]: [2025-11-22T19:55:29Z ERROR librespot_connect::spirc] could not dispatch player event: Invalid state { context is not available. type: Default }
+Nov 22 14:55:30 softbeardIpod librespot[651]: [2025-11-22T19:55:30Z ERROR librespot_connect::spirc] Invalid state { tried resolving not allowed context: "spotify:show:7Cvsbcjhtur7nplC148TWy" 
+
+
+{
+  "devices": [
+    {
+      "id": "68696568275275f94b5933affc95ab9a255295ea",
+      "is_active": true,
+      "is_private_session": false,
+      "is_restricted": false,
+      "name": "Kenneth’s Mac mini",
+      "type": "Computer",
+      "volume_percent": 50,
+      "supports_volume": true
+    },
+    {
+      "id": "d721c1e49fe58bbd9fc7dd5db7ed41b733730ac4",
+      "is_active": false,
+      "is_private_session": false,
+      "is_restricted": false,
+      "name": "softbeardIpod",
+      "type": "Smartphone",
+      "volume_percent": 63,
+      "supports_volume": true
+    }
+  ]
+}

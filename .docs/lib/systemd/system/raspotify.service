@@ -1,4 +1,4 @@
-Unit]
+[Unit]
 Description=Raspotify (Spotify Connect Client)
 Documentation=https://github.com/dtcooper/raspotify
 Documentation=https://github.com/librespot-org/librespot
@@ -45,8 +45,8 @@ DeviceAllow=/dev/random r
 DeviceAllow=/dev/urandom r
 
 UMask=077
-CacheDirectoryMode=0700
-CacheDirectory=%N
+#CacheDirectoryMode=0700
+#CacheDirectory=%N
 StateDirectoryMode=0700
 StateDirectory=%N
 ConfigurationDirectoryMode=0600
@@ -81,7 +81,8 @@ Environment=LIBRESPOT_SYSTEM_CACHE=%S/%N
 Environment=TMPDIR=%t/%N
 EnvironmentFile=-%E/%N/conf
 
-ExecStart=/usr/bin/librespot
+#ExecStart=/usr/bin/librespot
+#ExecStart=/usr/bin/librespot --cache /var/cache/raspotify
+ExecStart=/usr/bin/librespot $ADDITIONAL_ARGUMENTS
 
 [Install]
-WantedBy=multi-user.target
