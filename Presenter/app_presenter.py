@@ -16,7 +16,29 @@ from Model.domain_objects import CurrentUsersPlaylists, SavedAlbums, UserSavedSh
 from Model.playback_service import PlaybackService
 from Model.artist_service import ArtistService
 from Model.album_service import AlbumService
-    
+
+STARTUP_RETRY_SECONDS = 15
+
+
+def describe_startup_error(exc):
+    """Turns a startup exception into a short (title, detail) message for the screen."""
+    parts = []
+    seen = exc
+    while seen is not None and len(parts) < 10:
+        parts.append(f"{type(seen).__name__} {seen}".lower())
+        seen = seen.__cause__ or seen.__context__
+    text = " ".join(parts)
+
+    if "not yet valid" in text or "certificate has expired" in text:
+        return "Clock is wrong", "Check the date / Witty Pi clock"
+    if "invalid_grant" in text or "refresh token" in text or "oautherror" in text:
+        return "Spotify login expired", "Run spotify_reauth.py"
+    if any(k in text for k in ("connectionerror", "max retries", "name or service", "temporary failure",
+                               "timed out", "timeout", "network is unreachable", "no route")):
+        return "No network", "Waiting for Wi-Fi"
+    return "Can't reach Spotify", type(exc).__name__
+
+
 class AppPresenter:
     def __init__(self, view: ISpotifyView, app_instance =None):
         self._view = view
@@ -62,19 +84,32 @@ class AppPresenter:
         from View.view import NowPlayingFrame
         
         
-    def on_app_start(self):
+    def on_app_start(self, is_retry=False):
         """
-        Initiates the application's starting sequence. 
+        Initiates the application's starting sequence.
         This is the logical entry point for the app flow.
+        is_retry: True when called again after a failed start; the error screen
+        stays up until loading succeeds (no menu flash on each retry).
         """
         logger.info("Application starting: Initializing cache and first page.")
-        #self.load_initial_data_cache() 
-        self.current_page = RootPage(None)         
-        self.render(self.current_page.render())
-        validated_artists_data = self.load_artists_data_cache() 
-        validated_albums_data = self.load_albums_data_cache()
-        validated_playlist_data = self.load_playlist_data_cache()
-        validated_shows_data = self.load_shows_data_cache()
+        #self.load_initial_data_cache()
+        self.current_page = RootPage(None)
+        if not is_retry:
+            self.render(self.current_page.render())
+        try:
+            validated_artists_data = self.load_artists_data_cache()
+            validated_albums_data = self.load_albums_data_cache()
+            validated_playlist_data = self.load_playlist_data_cache()
+            validated_shows_data = self.load_shows_data_cache()
+        except Exception as e:
+            # Network down, clock wrong or Spotify login expired: show why on screen
+            # and try again later instead of crashing to a blank screen.
+            title, detail = describe_startup_error(e)
+            logger.error(f"Startup data load failed ({title}): {e}")
+            if self.app_instance and hasattr(self.app_instance, 'show_error'):
+                self.app_instance.show_error(title, f"{detail}\nRetrying in {STARTUP_RETRY_SECONDS}s")
+                self.app_instance.after(STARTUP_RETRY_SECONDS * 1000, lambda: self.on_app_start(is_retry=True))
+            return
         for page in self.current_page.get_pages():
             if isinstance(page, ArtistsPage):
                 page.update_artists_data(validated_artists_data)

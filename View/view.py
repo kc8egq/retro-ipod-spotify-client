@@ -512,7 +512,7 @@ class tkinterApp(tk.Tk):
    
         self.frames = {}  
    
-        for F in (StartPage, NowPlayingFrame, SearchFrame, ShutdownFrame): 
+        for F in (StartPage, NowPlayingFrame, SearchFrame, ShutdownFrame, ErrorFrame):
                 frame = F(self.container, self) 
                 self.frames[F] = frame  
                 frame.grid(row = 0, column = 0, sticky ="nsew") 
@@ -550,6 +550,11 @@ class tkinterApp(tk.Tk):
             pass
             
         self.after(3000, self.force_exit)
+
+    def show_error(self, title, detail=""):
+        """Shows a full-screen error message (e.g. no network / Spotify login expired)."""
+        self.frames[ErrorFrame].set_message(title, detail)
+        self.show_frame(ErrorFrame)
 
     def force_exit(self):
         try:
@@ -598,3 +603,37 @@ class ShutdownFrame(tk.Frame):
             foreground=SPOT_GREEN
         )
         label.pack(pady=100, padx=10)
+
+class ErrorFrame(tk.Frame):
+    """Full-screen message shown when the app can't start normally (no network, clock wrong, login expired)."""
+    def __init__(self, parent, controller):
+        tk.Frame.__init__(self, parent)
+        self.controller = controller
+        self.configure(bg=SPOT_BLACK)
+        wrap = int(1150 * SCALE)
+
+        self.title_label = tk.Label(
+            self,
+            text="",
+            font=LARGEFONT,
+            background=SPOT_BLACK,
+            foreground=SPOT_GREEN,
+            wraplength=wrap,
+            justify="center"
+        )
+        self.title_label.pack(pady=(int(140 * SCALE), int(40 * SCALE)), padx=10)
+
+        self.detail_label = tk.Label(
+            self,
+            text="",
+            font=MED_FONT,
+            background=SPOT_BLACK,
+            foreground=SPOT_GREEN,
+            wraplength=wrap,
+            justify="center"
+        )
+        self.detail_label.pack(padx=10)
+
+    def set_message(self, title, detail=""):
+        self.title_label.configure(text=title)
+        self.detail_label.configure(text=detail)

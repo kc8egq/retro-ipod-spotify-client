@@ -3,6 +3,26 @@
 Notable changes to the softbeardIpod project and to the device's configuration.
 Device-side changes (things done on the Pi, not in this repo) are marked **[device]**.
 
+## 2026-11-28 — To-do fixes (branch `feature/todo-fixes`)
+
+### Added
+- Startup error screen: if the network is down, the clock is wrong or the Spotify login has expired, the app shows the reason on screen and retries every 15 s instead of crashing to a blank screen.
+- `scripts/pi_tools/rtc_sync/`: boot task (`softbeard-rtc-sync.service`) that waits for network time after the Witty Pi has set the clock, then writes it into the Witty Pi RTC so drift corrects itself. **[device]** installed and enabled.
+
+### Changed
+- `clickwheel/click.c`: no haptic buzz while the hold switch (GPIO 22) is on; main loop sleeps instead of busy-waiting (CPU use dropped from ~106% to ~10%). Rebuilt binary committed.
+- The 5-second playback poll survives network/auth errors instead of stopping for good.
+- `TROUBLESHOOTING.md`: blank-screen check (screenshot X) and the `xrandr` off/on panel re-init.
+- **[device]** Removed the temporary DHCP/Wi-Fi debug logging from `/etc/NetworkManager/conf.d/99-softbeard-wifi.conf` (power save stays off).
+
+### Tested on the device
+- Startup error screen: clock set back a year → "Clock is wrong", retried every 15 s without flashing the menu, recovered on its own once the clock was fixed.
+- Hold switch: no scrolling and no haptic while on.
+- RTC sync ran on each reboot.
+
+### Known issues
+- After one reboot the SPI panel stayed blank while the app was drawing the menu; an `xrandr` off/on re-init brought it back (see `TROUBLESHOOTING.md`). Cause unknown — watch for a repeat.
+
 ## 2026-11-28 — Recovery: no SSH / blank screen
 
 Full write-up with commands: [TROUBLESHOOTING.md](TROUBLESHOOTING.md#incident-2026-11-28--no-ssh-blank-screen-haptics-still-working).
@@ -30,7 +50,7 @@ Full write-up with commands: [TROUBLESHOOTING.md](TROUBLESHOOTING.md#incident-20
 - Pi could not get an IP address (dropped every 10–25 s after joining Wi-Fi) — router 2.4 GHz radio was half-hung; resolved by a router restart, with power saving turned off on the Pi.
 - Blank screen at startup — app crashed on `certificate is not yet valid` (wrong clock), then `Refresh token expired`; resolved by the clock fix and Spotify re-auth.
 
-### Known issues
+### Known issues (all addressed in the to-do fixes above)
 - App exits on a network/auth error at startup instead of showing a message, leaving a blank screen.
 - Witty Pi daemon turns NTP off at each boot and trusts its RTC; if the RTC drifts or loses power, the date will be wrong again.
 - Wheel lock (hold switch, GPIO 22) stops scrolling, but the haptic still fires: the pulse comes from `clickwheel/click.c`, which doesn't know about the lock.

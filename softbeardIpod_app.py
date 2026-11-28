@@ -57,7 +57,11 @@ def initiate_external_spotify_poll(presenter_instance):
         logger.info("Skipping automatic poll because a local update is pending.")
         return
 
-    playback_service.fetch_and_cache_current_state()
+    try:
+        playback_service.fetch_and_cache_current_state()
+    except Exception as e:
+        # Keep the 5-second poll alive through network/auth hiccups.
+        logger.warning(f"Playback poll failed: {e}")
             
 def signal_handler(signum, frame):
     """Handles system termination signals gracefully."""
