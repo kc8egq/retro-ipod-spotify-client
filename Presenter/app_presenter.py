@@ -65,6 +65,17 @@ class AppPresenter:
         self.is_wheel_locked = status
         # Optional: You might want to update the UI to show a locked icon
 
+    def set_battery_status(self, reading):
+        """Shows the fuel gauge reading (a BatteryReading, or None) in the menu header."""
+        from power_monitor import CHARGING_RATE
+        if not self.app_instance or StartPage not in getattr(self.app_instance, 'frames', {}):
+            return
+        page = self.app_instance.frames[StartPage]
+        if reading is None:
+            page.set_battery(None)
+        else:
+            page.set_battery(reading.percent, charging=reading.charge_rate > CHARGING_RATE)
+
     def process_input_event(self, data):
         """Processes input events ONLY if not locked.
            This check is also handled in main.py, but good to have here too."""

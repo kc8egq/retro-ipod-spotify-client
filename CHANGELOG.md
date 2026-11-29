@@ -3,6 +3,22 @@
 Notable changes to the softbeardIpod project and to the device's configuration.
 Device-side changes (things done on the Pi, not in this repo) are marked **[device]**.
 
+## 2026-11-28 — Low-battery shutdown (MAX17048 fuel gauge)
+
+### Added
+- `Model/battery_gauge.py`: reads an Adafruit MAX17048 fuel gauge over I2C (charge %, cell voltage, charge rate) with `smbus2`. Returns nothing on a Mac or with no gauge connected, and keeps retrying, so the gauge can be plugged in later.
+- Battery % in the menu header (`+` while charging), in the Wi-Fi icon's slot. That icon didn't show the real connection anyway.
+- Graceful low-battery shutdown: after 3 readings in a row (30 s) at 5% or less, or 3.40 V or less, while not charging, the app shows "Battery low / Shutting down..." and runs `trigger_shutdown_and_halt.py`. The Witty Pi cuts the power once the Pi halts.
+
+### Changed
+- `power_monitor.py` no longer treats GPIO 4 as a battery signal. GPIO 4 is the Witty Pi button line, so a button press used to look like "battery low". The Witty Pi daemon still handles button shutdowns, which were confirmed graceful in the logs.
+- `power_monitor.py` keeps running after a failed poll instead of stopping for good, and imports `RPi.GPIO` only when it is available, so the app starts on the Mac.
+
+### To do when the gauge arrives
+- Wire it: battery → gauge JST PH → charger board, and STEMMA QT → Pi 3V3/GND/SDA (GPIO 2)/SCL (GPIO 3). Check the battery plug polarity first.
+- On the Pi: `~/env/bin/pip install smbus2`, then check `sudo i2cdetect -y 1` shows 0x36 next to the Witty Pi's chips.
+- Check the header layout with the real ChicagoFLF font, and test a low-battery shutdown.
+
 ## 2026-11-28 — To-do fixes (branch `feature/todo-fixes`)
 
 ### Added
