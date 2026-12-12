@@ -88,29 +88,34 @@ def main():
     app_instance_global = app 
     
     # --- New Functionality: Power Monitoring Callbacks ---
-    def handle_gpio_update_callback(battery_state, wheel_lock_state):
+    def handle_gpio_update_callback(wheel_lock_state, battery_reading, battery_low):
         """ Runs in PowerMonitor thread. Schedules update on main thread. """
         if app and hasattr(app, 'after_idle'):
-            # Pass the states as arguments to the main thread function
-            app.after_idle(update_app_state_from_gpio, battery_state, wheel_lock_state)
+            app.after_idle(update_app_state_from_gpio, wheel_lock_state, battery_reading, battery_low)
         else:
             logger.debug("Cannot schedule GPIO update yet, main loop not active.")
 
-    def update_app_state_from_gpio(battery_state, wheel_lock_state):
+    def update_app_state_from_gpio(wheel_lock_state, battery_reading, battery_low):
         """ Runs on the main Tkinter thread. Updates the Presenter/Model. """
-        # This function correctly uses the 'local_presenter' instance from the main() scope
-        
-        # 1. Handle Wheel Lock State (Block Input Processing)
-        is_locked = not wheel_lock_state 
-        local_presenter.set_wheel_lock_status(is_locked) # <-- Uses local_presenter
+        # 1. Hold switch (pin LOW = hold on): block input processing
+        is_locked = not wheel_lock_state
+        local_presenter.set_wheel_lock_status(is_locked)
         logger.debug(f"Main thread updated wheel lock status to is_locked={is_locked}")
 
-        # 2. Handle Battery State (Initiate Shutdown)
-        if not battery_state:
-            logger.critical("Critical low battery signal detected. Initiating system shutdown.")
+        # 2. Battery level for the header
+        local_presenter.set_battery_status(battery_reading)
+
+        # 3. Low battery: show the shutdown screen, then halt the Pi cleanly.
+        # The Witty Pi cuts the power once the Pi has halted.
+        if battery_low:
+            logger.critical(f"Low battery ({battery_reading}). Initiating system shutdown.")
+            app.set_shutdown_message("Battery low\nShutting down...")
             import subprocess
-            subprocess.Popen(['python3', 'trigger_shutdown_and_halt.py'])
-            app.on_app_close() # <-- Uses local 'app' instance
+            import sys
+            script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trigger_shutdown_and_halt.py')
+            # Own session, so it keeps running after this app exits.
+            subprocess.Popen([sys.executable, script], start_new_session=True)
+            app.on_app_close()
 
     # NOTE: The redundant 'power_monitor_thread = PowerMonitor(...)' initialization 
     # has been removed from this middle section. It will be initialized once 

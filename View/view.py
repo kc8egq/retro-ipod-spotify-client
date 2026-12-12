@@ -351,6 +351,11 @@ class StartPage(tk.Frame):
         self.play_indicator.grid(sticky='w', column=0, row=0, padx=(70 * SCALE,0))
         self.wifi_indicator = tk.Label(header_container, image=self.app_images['space'], background=SPOT_BLACK)
         self.wifi_indicator.grid(sticky='w', column=2, row=0, padx=(0,90 * SCALE))
+        # Battery % from the fuel gauge. It takes the Wi-Fi icon's place (the header
+        # has no room for both) and stays hidden while there is no reading.
+        self.battery_label = tk.Label(header_container, text="", font=("ChicagoFLF", int(40 * SCALE)), background=SPOT_BLACK, foreground=SPOT_GREEN)
+        self.battery_label.grid(sticky='e', column=2, row=0, padx=(0,70 * SCALE))
+        self.battery_label.grid_remove()
 
         header_container.grid_columnconfigure(1, weight=1)
         self.grid_columnconfigure(0, weight=1)
@@ -421,6 +426,21 @@ class StartPage(tk.Frame):
         self.wifi_indicator.configure(image = wifi_image)
         self.wifi_indicator.image = wifi_image
     
+    def set_battery(self, percent=None, charging=False):
+        """Shows e.g. "87%" (or "+87%" while charging); None clears it."""
+        if percent is None:
+            if self.battery_label.winfo_ismapped() or self.battery_label.cget("text"):
+                self.battery_label.configure(text="")
+                self.battery_label.grid_remove()
+                self.wifi_indicator.grid()
+            return
+        text = ("+" if charging else "") + f"{int(round(percent))}%"
+        if self.battery_label.cget("text") != text:
+            self.battery_label.configure(text=text)
+        if not self.battery_label.winfo_ismapped():
+            self.wifi_indicator.grid_remove()
+            self.battery_label.grid()
+
     def set_list_item(self, index, text, line_type = LINE_NORMAL, show_arrow = False):
         bgColor = SPOT_GREEN if line_type == LINE_HIGHLIGHT else SPOT_BLACK
         txtColor = SPOT_BLACK if line_type == LINE_HIGHLIGHT else \
@@ -551,6 +571,9 @@ class tkinterApp(tk.Tk):
             
         self.after(3000, self.force_exit)
 
+    def set_shutdown_message(self, text):
+        self.frames[ShutdownFrame].set_message(text)
+
     def show_error(self, title, detail=""):
         """Shows a full-screen error message (e.g. no network / Spotify login expired)."""
         self.frames[ErrorFrame].set_message(title, detail)
@@ -595,14 +618,17 @@ class ShutdownFrame(tk.Frame):
         self.controller = controller
         self.configure(bg=SPOT_BLACK) 
 
-        label = tk.Label(
+        self.label = tk.Label(
             self, 
             text="Shutting down...", 
             font=LARGEFONT,
             background=SPOT_BLACK, 
             foreground=SPOT_GREEN
         )
-        label.pack(pady=100, padx=10)
+        self.label.pack(pady=100, padx=10)
+
+    def set_message(self, text):
+        self.label.configure(text=text)
 
 class ErrorFrame(tk.Frame):
     """Full-screen message shown when the app can't start normally (no network, clock wrong, login expired)."""
